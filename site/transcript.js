@@ -104,6 +104,30 @@ export class Transcript {
     this.renderWho();
   }
 
+  /** Put back a saved transcript (from a college form draft). Ids are kept, so the form's rows still match. */
+  load({ names, labelled, turns }) {
+    this.reset({ names, labelled });
+    for (const t of turns) {
+      const turn = { id: t.id, t: t.t, end: t.end, person: Math.min(t.person || 0, this.names.length - 1), text: t.text, check: !!t.check };
+      nextId = Math.max(nextId, turn.id + 1);
+      this.turns.push(turn);
+      this.root.append(this.buildRow(turn));
+    }
+    this.renderWho();
+  }
+
+  /** Text typed in the college form goes through here, so Undo covers it too. */
+  editFromForm(id, text) {
+    const turn = this.turns.find((t) => t.id === id);
+    if (!turn || turn.text === text) return;
+    if (this.typing?.id !== id) { this.endTyping(); this.record(); this.typing = { id }; }
+    clearTimeout(this.typing.timer);
+    this.typing.timer = setTimeout(() => this.endTyping(), TYPING_PAUSE);
+    turn.text = text;
+    turn.textEl.textContent = text;
+    this.onChange();
+  }
+
   /** Rename people; every label on screen follows. */
   setNames(names) {
     if (names.length !== this.names.length) return;

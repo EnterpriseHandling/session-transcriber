@@ -1,9 +1,13 @@
 // Session Transcriber: page logic.
-// Privacy rule for this file: nothing about the recording or transcript is ever
-// written to storage or sent over the network. It lives in memory until the tab closes.
+// Privacy rules for this file: nothing about the recording or transcript is ever sent
+// over the network. It lives in memory until the tab closes, with two exceptions that
+// Frances chooses: recordings made in the app (recorder.js) and college forms she starts
+// (drafts.js). Both are encrypted on this device and kept until she deletes them.
 
 import { Recorder, listKept, loadKept, deleteKept, fileName } from './recorder.js';
 import { Transcript, clock } from './transcript.js';
+import { CollegeForm } from './form.js';
+import { listDrafts, saveDraft, loadDraft, deleteDraft } from './drafts.js';
 
 const SR = 16000;
 const TARGET_SECONDS = 10 * 60; // training sessions are 10 minutes
@@ -22,7 +26,14 @@ const el = {
   recOpen: $('rec-open'), recPanel: $('rec-panel'), mic: $('mic'), recDot: $('rec-dot'), recTime: $('rec-time'),
   level: $('level'), recState: $('rec-state'), recStart: $('rec-start'), recPause: $('rec-pause'),
   recStop: $('rec-stop'), recCancel: $('rec-cancel'), recActions: $('rec-actions'), recSave: $('rec-save'), recDelete: $('rec-delete'),
+  drafts: $('drafts'), draftsList: $('drafts-list'),
+  stepForm: $('step-form'), formStart: $('form-start'), formBegin: $('form-begin'), formBody: $('form-body'), formRows: $('form-rows'),
+  formCount: $('form-count'), formPdf: $('form-pdf'), formDelete: $('form-delete'), formStatus: $('form-status'),
+  fTitle: $('f-title'), fName: $('f-name'), fTutor: $('f-tutor'),
+  fLogo: $('f-logo'), fLogoImg: $('f-logo-img'), fLogoNone: $('f-logo-none'), fLogoRemove: $('f-logo-remove'),
+  fFoot: $('f-foot'), fFootImg: $('f-foot-img'), fFootNone: $('f-foot-none'), fFootRemove: $('f-foot-remove'),
 };
+const DEFAULT_TITLE = 'CSK – L2 Recorded Skills Transcript';
 
 const state = {
   models: [], model: null, loadedId: null, loadWaiters: [],
@@ -31,15 +42,18 @@ const state = {
   session: null, recorder: null, preview: null,
   people: ['Helper', 'Helpee'], canLabel: false,
   micId: '', outId: '', micTest: null,
+  draft: null, saveTimer: null, saving: Promise.resolve(),
 };
 
+const play = (t) => { if (!el.player.hidden) { el.player.currentTime = Math.max(0, t - 0.3); el.player.play().catch(() => {}); } };
 const transcript = new Transcript({
   root: el.turns,
   whoRoot: el.who,
-  onChange: () => { state.dirty = true; el.saved.textContent = ''; },
+  onChange: () => { state.dirty = true; el.saved.textContent = ''; formChanged(); },
   onHistory: () => { el.undo.disabled = !transcript.canUndo; el.redo.disabled = !transcript.canRedo; },
-  onPlay: (t) => { if (!el.player.hidden) { el.player.currentTime = Math.max(0, t - 0.3); el.player.play().catch(() => {}); } },
+  onPlay: play,
 });
+const form = new CollegeForm({ root: el.formRows, transcript, onPlay: play, onChange: () => formChanged() });
 const hasTranscript = () => !transcript.empty;
 const peopleNames = () => state.people.map((n, i) => n.trim() || `Person ${i + 1}`);
 
@@ -78,6 +92,7 @@ async function boot() {
   worker.onerror = (e) => showError(`The speech engine stopped: ${e.message || 'unknown error'}`);
 
   await refreshKept();
+  await refreshDrafts();
   loadAudioChoices();
   el.boot.hidden = true;
   el.stepFile.hidden = false;
@@ -195,7 +210,10 @@ el.cancel.addEventListener('click', () => { worker.postMessage({ type: 'cancel' 
 
 async function start() {
   if (!state.file || state.running) return;
-  if (hasTranscript() && state.dirty && !window.confirm('This replaces the transcript below, which has not been saved. Continue?')) return;
+  if (state.draft) {
+    if (!window.confirm('This starts a new transcript. Your college form stays saved on this Chromebook and can be opened again from step 1. Continue?')) return;
+  } else if (hasTranscript() && state.dirty && !window.confirm('This replaces the transcript below, which has not been saved. Continue?')) return;
+  await closeForm();
   state.running = true;
   state.duration = 0;
   el.error.hidden = true;
@@ -261,7 +279,7 @@ function finish(message) {
   el.bar.value = message.startsWith('Finished') ? 1 : el.bar.value;
   el.status.textContent = message;
   releaseAwake();
-  if (hasTranscript()) el.stepOut.hidden = false;
+  if (hasTranscript()) { el.stepOut.hidden = false; el.stepForm.hidden = false; }
 }
 
 function setBusy(busy) {
@@ -277,6 +295,7 @@ function setBusy(busy) {
   el.personAdd.disabled = busy;
   el.clear.disabled = busy;
   el.models.querySelectorAll('input').forEach((i) => { i.disabled = busy; });
+  el.draftsList.querySelectorAll('button').forEach((b) => { b.disabled = busy; });
 }
 
 function showError(text) {
@@ -313,14 +332,13 @@ el.save.addEventListener('click', () => {
   el.saved.textContent = 'Saved to this device. Keep it out of shared or online folders.';
 });
 
-// The PDF footer name is the one thing remembered between visits (on this device only).
-try { el.pdfName.value = localStorage.getItem('st-pdf-name') || ''; } catch (_) {}
-el.pdfName.addEventListener('change', () => {
-  try {
-    const name = el.pdfName.value.trim();
-    if (name) localStorage.setItem('st-pdf-name', name); else localStorage.removeItem('st-pdf-name');
-  } catch (_) {}
-});
+// Her name is remembered between visits (on this device only). It is typed in step 3 or
+// as "Name of candidate" in step 4; the two boxes are the same setting.
+try { el.pdfName.value = el.fName.value = localStorage.getItem('st-pdf-name') || ''; } catch (_) {}
+for (const box of [el.pdfName, el.fName]) {
+  box.addEventListener('input', () => { el.pdfName.value = el.fName.value = box.value; });
+  box.addEventListener('change', () => remember('st-pdf-name', box.value.trim()));
+}
 
 el.savePdf.addEventListener('click', async () => {
   if (!hasTranscript()) return;
@@ -360,11 +378,17 @@ el.copy.addEventListener('click', async () => {
 });
 
 el.clear.addEventListener('click', async () => {
-  if (state.session) {
-    if (!window.confirm('This also deletes the recording kept on this Chromebook. Save it as a file first if you need it. Delete everything?')) return;
-    await deleteKept(state.session.id);
+  const also = [];
+  if (state.session) also.push('the recording kept on this Chromebook');
+  if (state.draft) also.push('the college form and your commentary');
+  if (also.length) {
+    if (!window.confirm(`This also deletes ${also.join(' and ')}. Save as files first if you need them. Delete everything?`)) return;
+    if (state.session) await deleteKept(state.session.id);
+    if (state.draft) { await dropDraft(); }
     await refreshKept();
   } else if (state.dirty && hasTranscript() && !window.confirm('Clear the recording and the unsaved transcript from this page?')) return;
+  await closeForm();
+  el.stepForm.hidden = true;
   if (state.running) worker.postMessage({ type: 'cancel' });
   if (state.url) URL.revokeObjectURL(state.url);
   Object.assign(state, { file: null, url: null, dirty: false, session: null });
@@ -384,7 +408,9 @@ el.clear.addEventListener('click', async () => {
 });
 
 window.addEventListener('beforeunload', (e) => {
-  if (state.recorder || state.running || (state.dirty && hasTranscript())) { e.preventDefault(); e.returnValue = ''; }
+  // An open college form is saved as you type, so only warn if a save is still waiting.
+  const unsaved = state.draft ? !!state.saveTimer : state.dirty && hasTranscript();
+  if (state.recorder || state.running || unsaved) { e.preventDefault(); e.returnValue = ''; }
 });
 
 document.addEventListener('visibilitychange', async () => {
@@ -565,6 +591,8 @@ async function finishRecording() {
     el.sourceButtons.hidden = false;
     releaseAwake();
     if (result) {
+      await closeForm();
+      el.stepForm.hidden = true;
       transcript.reset({ names: peopleNames(), labelled: false });
       el.stepOut.hidden = true;
       state.dirty = false;
@@ -647,7 +675,7 @@ function fixPlayerLength() {
 // A new version has been downloaded in the background. Switch to it straight away
 // if nothing is in progress; otherwise offer a button so no work is ever lost.
 function onUpdate() {
-  const busy = state.running || state.recorder || (state.dirty && hasTranscript()) || !el.recPanel.hidden;
+  const busy = state.running || state.recorder || state.draft || (state.dirty && hasTranscript()) || !el.recPanel.hidden;
   if (!busy) { location.reload(); return; }
   if (document.getElementById('update-note')) return;
   const note = document.createElement('p');
@@ -682,6 +710,7 @@ function renderPeople() {
     input.addEventListener('input', () => {
       state.people[i] = input.value;
       transcript.setNames(peopleNames());
+      formChanged();
     });
     row.append(input);
     if (state.people.length > 1) {
@@ -860,3 +889,250 @@ function stopMicTest() {
 }
 
 el.setMicTest.addEventListener('click', () => (state.micTest ? stopMicTest() : startMicTest()));
+
+// ---------- college form ----------
+
+function formChanged() {
+  if (!form.active) return;
+  cancelAnimationFrame(formChanged.raf);
+  formChanged.raf = requestAnimationFrame(() => { form.refresh(); showCount(); });
+  queueSave();
+}
+
+function showCount() {
+  const { rows, done } = form.counts;
+  el.formCount.textContent = rows ? `${done} of ${rows} commentary boxes filled in` : '';
+}
+
+function showForm() {
+  el.stepForm.hidden = false;
+  el.formStart.hidden = true;
+  el.formBody.hidden = false;
+  form.sig = '';
+  form.refresh();
+  showCount();
+}
+
+// Close the form on screen (it stays saved). Waits for any save in progress first.
+async function closeForm() {
+  if (state.draft) await saveNow();
+  state.draft = null;
+  form.clear();
+  el.formBody.hidden = true;
+  el.formStart.hidden = false;
+  el.formStatus.textContent = '';
+  el.formCount.textContent = '';
+  await refreshDrafts();
+}
+
+const when = (ms) => new Date(ms).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+
+el.formBegin.addEventListener('click', async () => {
+  if (!hasTranscript() || state.running) return;
+  form.generate();
+  // The label is shown in the list without unlocking anything, so it holds only a date.
+  state.draft = { id: crypto.randomUUID(), created: Date.now(), label: `Started ${when(Date.now())}` };
+  showForm();
+  await saveNow();
+  el.formRows.querySelector('textarea')?.focus();
+});
+
+function queueSave() {
+  if (!state.draft) return;
+  clearTimeout(state.saveTimer);
+  state.saveTimer = setTimeout(() => { saveNow(); }, 800);
+}
+
+function saveNow() {
+  clearTimeout(state.saveTimer);
+  state.saveTimer = null;
+  const draft = state.draft;
+  if (!draft) return state.saving;
+  const content = {
+    version: 1,
+    people: state.people.slice(),
+    names: transcript.names.slice(),
+    labelled: transcript.labelled,
+    turns: transcript.snapshot(),
+    form: form.data(),
+    recording: el.fileInfo.textContent,
+    sessionId: state.session?.id || null,
+  };
+  state.saving = state.saving.then(() => saveDraft(draft, content)).then(() => {
+    if (state.draft === draft) el.formStatus.textContent = `Saved on this Chromebook, encrypted, at ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`;
+  }).catch((err) => {
+    el.formStatus.textContent = `Saving on this Chromebook failed (${err.message || err}). The storage may be full. Save the PDF now so nothing is lost.`;
+  });
+  return state.saving;
+}
+
+async function dropDraft() {
+  const draft = state.draft;
+  clearTimeout(state.saveTimer);
+  state.saveTimer = null;
+  await state.saving;
+  state.draft = null;
+  if (draft) await deleteDraft(draft.id);
+}
+
+el.formDelete.addEventListener('click', async () => {
+  if (!state.draft) return;
+  if (!window.confirm('Delete this college form and all your commentary from this Chromebook? This cannot be undone. Any PDF you saved is not affected. The transcript stays on screen.')) return;
+  await dropDraft();
+  await closeForm();
+});
+
+async function refreshDrafts() {
+  const drafts = (await listDrafts()).filter((d) => d.id !== state.draft?.id);
+  el.draftsList.textContent = '';
+  for (const d of drafts) {
+    const li = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = `${d.label} · last changed ${when(d.updated)}`;
+    const open = document.createElement('button');
+    open.className = 'btn';
+    open.textContent = 'Open';
+    open.addEventListener('click', () => openDraft(d.id));
+    const del = document.createElement('button');
+    del.className = 'btn danger';
+    del.textContent = 'Delete';
+    del.addEventListener('click', async () => {
+      if (!window.confirm(`Delete the college form (${d.label.toLowerCase()}) and its commentary? This cannot be undone.`)) return;
+      await deleteDraft(d.id);
+      await refreshDrafts();
+    });
+    const buttons = document.createElement('span');
+    buttons.className = 'row';
+    buttons.style.margin = '0';
+    buttons.append(open, del);
+    li.append(label, buttons);
+    el.draftsList.append(li);
+  }
+  el.drafts.hidden = drafts.length === 0;
+}
+
+async function openDraft(id) {
+  if (state.running || state.recorder) return;
+  if (!state.draft && state.dirty && hasTranscript() && !window.confirm('This replaces the transcript on screen, which has not been saved. Continue?')) return;
+  let saved;
+  try { saved = await loadDraft(id); } catch (err) { showError(`That college form could not be opened: ${err.message || err}`); return; }
+  await closeForm();
+  const c = saved.content;
+  state.people = (c.people && c.people.length ? c.people : c.names).slice();
+  renderPeople();
+  transcript.load({ names: c.names, labelled: c.labelled, turns: c.turns });
+  transcript.showTimes(el.times.checked);
+  form.load(c.form);
+  state.draft = saved.meta;
+  state.dirty = false;
+  el.error.hidden = true;
+  el.status.textContent = '';
+  el.wrap.hidden = true;
+  el.saved.textContent = '';
+
+  // Put the audio back if it was recorded here and is still kept; otherwise ask for the file.
+  const session = c.sessionId ? (await listKept()).find((k) => k.id === c.sessionId) : null;
+  if (session) {
+    try { chooseFile(await loadKept(session), session); } catch (_) { /* carry on without audio */ }
+  } else {
+    if (state.url) URL.revokeObjectURL(state.url);
+    Object.assign(state, { file: null, url: null, session: null });
+    el.player.removeAttribute('src');
+    el.player.load();
+    el.player.hidden = true;
+    el.recActions.hidden = true;
+    el.start.disabled = true;
+    el.file.value = '';
+    el.fileInfo.textContent = c.recording ? `${c.recording}. To hear it, choose the same recording file again.` : '';
+  }
+  el.stepOut.hidden = false;
+  showForm();
+  el.formStatus.textContent = `Opened. Last saved ${when(saved.meta.updated)}.`;
+  await refreshDrafts();
+  await refreshKept();
+  el.stepForm.scrollIntoView({ block: 'start' });
+}
+
+// ----- form details: title, tutor and pictures (remembered on this device only) -----
+
+function stored(key) { try { return localStorage.getItem(key) || ''; } catch (_) { return ''; } }
+el.fTitle.value = stored('st-form-title') || DEFAULT_TITLE;
+el.fTutor.value = stored('st-tutor');
+el.fTitle.addEventListener('change', () => {
+  const v = el.fTitle.value.trim();
+  if (!v) el.fTitle.value = DEFAULT_TITLE;
+  remember('st-form-title', v && v !== DEFAULT_TITLE ? v : '');
+});
+el.fTutor.addEventListener('change', () => remember('st-tutor', el.fTutor.value.trim()));
+
+const pictures = {
+  logo: { key: 'st-logo', input: el.fLogo, img: el.fLogoImg, none: el.fLogoNone, remove: el.fLogoRemove, max: [700, 400] },
+  foot: { key: 'st-foot', input: el.fFoot, img: el.fFootImg, none: el.fFootNone, remove: el.fFootRemove, max: [1600, 300] },
+};
+function showPicture(p) {
+  const url = stored(p.key);
+  p.img.hidden = !url;
+  p.none.hidden = !!url;
+  p.remove.hidden = !url;
+  if (url) p.img.src = url; else p.img.removeAttribute('src');
+}
+for (const p of Object.values(pictures)) {
+  showPicture(p);
+  p.input.addEventListener('change', async () => {
+    const file = p.input.files[0];
+    p.input.value = '';
+    if (!file) return;
+    try {
+      const url = await toPng(file, p.max);
+      localStorage.setItem(p.key, url);
+      el.formStatus.textContent = '';
+    } catch (err) {
+      el.formStatus.textContent = /quota/i.test(String(err)) ? 'That picture is too large to remember. Try a smaller screenshot.' : 'That picture could not be used. Choose a PNG or JPEG screenshot.';
+    }
+    showPicture(p);
+  });
+  p.remove.addEventListener('click', () => { remember(p.key, ''); showPicture(p); });
+}
+
+// Shrink a chosen picture to a sensible size and store it as PNG (which the PDF can use).
+async function toPng(file, [maxW, maxH]) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, maxW / bitmap.width, maxH / bitmap.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+  return canvas.toDataURL('image/png');
+}
+
+el.formPdf.addEventListener('click', async () => {
+  if (!form.active) return;
+  el.formPdf.disabled = true;
+  el.formStatus.textContent = 'Making the PDF…';
+  try {
+    await saveNow();
+    const { makeFormPdf } = await import('./pdf.js');
+    const bytes = await makeFormPdf({
+      title: el.fTitle.value.trim() || DEFAULT_TITLE,
+      candidate: el.fName.value.trim(),
+      tutor: el.fTutor.value.trim(),
+      rows: form.exportRows(),
+      logo: stored('st-logo'),
+      footerPicture: stored('st-foot'),
+    });
+    const stem = state.file ? state.file.name.replace(/\.[^.]+$/, '') : 'Session';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    a.download = `${stem} college form.pdf`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    el.formStatus.textContent = 'College form PDF saved to this device. Keep it out of shared or online folders. Your draft is still saved here.';
+  } catch (err) {
+    el.formStatus.textContent = `The PDF could not be made (${err.message || err}). Your commentary is still saved here.`;
+  } finally {
+    el.formPdf.disabled = false;
+  }
+});

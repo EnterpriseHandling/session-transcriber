@@ -9,6 +9,7 @@
 //   4. attempts to send data elsewhere are blocked by the browser
 //   5. the built-in recorder saves safely (encrypted, survives a crash, deletes cleanly)
 //   6. it still works with the network switched off
+//   7. the college form: rows, encrypted draft saving, reopening, PDF and deleting
 //
 // TEST_MODEL picks the quality setting. TEST_SCOPE=basic runs only part 1 (used for the
 // large "Most accurate" model to keep the build quick).
@@ -199,6 +200,13 @@ try {
       return { size: bytes.length, head: String.fromCharCode(...bytes.slice(0, 5)) };
     });
     check('a PDF is made on the device', pdf.head === '%PDF-' && pdf.size > 20000, `${Math.round(pdf.size / 1024)} KB`);
+    const formPdf = await page.evaluate(async () => {
+      const { makeFormPdf } = await import('./pdf.js');
+      const rows = [{ lines: [{ person: 0, name: 'Helper', text: 'Hello there.' }], comment: 'First thoughts.' }, { lines: [{ person: 1, name: 'Helpee', text: 'Hi. '.repeat(400) }, { person: 0, name: 'Helper', text: 'Go on.' }], comment: 'Long. '.repeat(600) }];
+      const bytes = await makeFormPdf({ title: 'CSK – L2 Recorded Skills Transcript', candidate: 'Test Name', tutor: 'Test Tutor', rows });
+      return { size: bytes.length, head: String.fromCharCode(...bytes.slice(0, 5)) };
+    });
+    check('a college form PDF is made on the device', formPdf.head === '%PDF-' && formPdf.size > 20000, `${Math.round(formPdf.size / 1024)} KB`);
     await page.click('#save-pdf');
     await page.waitForFunction(() => /PDF saved/.test(document.getElementById('saved').textContent) || !document.getElementById('error').hidden, { timeout: 30000 });
     check('Save as PDF works from the transcript', /PDF saved/.test(await page.$eval('#saved', (e) => e.textContent)), await page.$eval('#error', (e) => (e.hidden ? '' : e.textContent)));
@@ -307,6 +315,45 @@ try {
     await pickModel();
     const offline = await transcribe('dialogue.mp3');
     check('works with the network switched off, speaker labels included', plain(offline.text).includes('one box') && new Set(offline.rows.map((r) => r.who)).size === 2, `${offline.seconds.toFixed(1)} s`);
+
+    // ---- 7. college form (still offline) ----
+    await page.click('#form-begin');
+    await page.waitForFunction(() => !document.getElementById('form-body').hidden);
+    const formRows = () => page.$$eval('#form-rows .frow:not(.fhead)', (els) => els.map((el) => ({
+      who: [...el.querySelectorAll('.fwho')].map((w) => w.textContent.replace(':', '')),
+      comment: el.querySelector('textarea').value,
+    })));
+    let frows = await formRows();
+    check('college form: a new row starts after each Helper line', frows.length >= 2 && frows.slice(0, -1).every((r) => r.who[r.who.length - 1] === 'Helper'), `${frows.length} rows`);
+    const NOTE = 'Zebra reflection about my open question';
+    await page.type('#form-rows textarea', NOTE, { delay: 5 });
+    await page.waitForFunction(() => /Saved on this Chromebook/.test(document.getElementById('form-status').textContent), { timeout: 10000 });
+    const draftStore = await page.evaluate(async (note) => {
+      const db = await new Promise((r) => { const q = indexedDB.open('st-recorder'); q.onsuccess = () => r(q.result); });
+      const all = await new Promise((r) => { const q = db.transaction('drafts').objectStore('drafts').getAll(); q.onsuccess = () => r(q.result); });
+      db.close();
+      const text = all.map((d) => new TextDecoder().decode(new Uint8Array(d.data)) + JSON.stringify(d.label)).join('');
+      return { count: all.length, plain: text.includes(note) || text.includes('one box') };
+    }, NOTE);
+    check('college form is saved on the device, encrypted', draftStore.count === 1 && !draftStore.plain, JSON.stringify(draftStore));
+    await page.click('#form-rows .frow:nth-child(3) .fjoin');
+    frows = await formRows();
+    check('Join with row above keeps the commentary', frows[0].comment.includes(NOTE));
+    await page.click('#form-pdf');
+    await page.waitForFunction(() => /PDF saved|could not/.test(document.getElementById('form-status').textContent), { timeout: 30000 });
+    check('Save college form as PDF works', /PDF saved/.test(await page.$eval('#form-status', (e) => e.textContent)), await page.$eval('#form-status', (e) => e.textContent));
+    await new Promise((r) => setTimeout(r, 1200));
+    await page.goto(url, { waitUntil: 'load' });
+    await ready();
+    check('college form is offered back after closing the app', (await page.$$eval('#drafts-list li', (lis) => lis.length)) === 1);
+    await page.click('#drafts-list li button');
+    await page.waitForFunction(() => !document.getElementById('form-body').hidden);
+    frows = await formRows();
+    check('reopened college form has the commentary and rows', frows[0].comment.includes(NOTE) && (await page.$$eval('#turns .turn', (t) => t.length)) > 2);
+    await page.click('#form-delete');
+    await page.waitForFunction(() => !document.getElementById('form-start').hidden);
+    const draftsLeft = await page.evaluate(async () => (await (await import('./drafts.js')).listDrafts()).length);
+    check('deleting the college form leaves nothing stored', draftsLeft === 0, String(draftsLeft));
   }
 
   exit = results.every((r) => r.ok) ? 0 : 1;

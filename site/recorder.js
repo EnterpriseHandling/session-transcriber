@@ -14,14 +14,14 @@ const BITRATE = 64000; // about 14 MB per 30 minutes
 
 let dbPromise = null;
 
-function promisify(request) {
+export function promisify(request) {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
 }
 
-function done(tx) {
+export function done(tx) {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
@@ -29,15 +29,21 @@ function done(tx) {
   });
 }
 
-function openDb() {
+export const DB = DB_NAME;
+
+// Version 2 added "drafts" (college forms in progress, see drafts.js).
+export function openDb() {
   if (!dbPromise) {
     dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = () => {
+      const req = indexedDB.open(DB_NAME, 2);
+      req.onupgradeneeded = (e) => {
         const db = req.result;
-        db.createObjectStore('keys');
-        db.createObjectStore('sessions', { keyPath: 'id' });
-        db.createObjectStore('chunks', { keyPath: ['session', 'seq'] });
+        if (e.oldVersion < 1) {
+          db.createObjectStore('keys');
+          db.createObjectStore('sessions', { keyPath: 'id' });
+          db.createObjectStore('chunks', { keyPath: ['session', 'seq'] });
+        }
+        if (e.oldVersion < 2) db.createObjectStore('drafts', { keyPath: 'id' });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -46,7 +52,7 @@ function openDb() {
   return dbPromise;
 }
 
-async function getKey() {
+export async function getKey() {
   const db = await openDb();
   const existing = await promisify(db.transaction('keys').objectStore('keys').get('main'));
   if (existing) return existing;
