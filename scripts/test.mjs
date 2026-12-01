@@ -45,7 +45,9 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const url = origin + PREFIX;
 
 const chrome = process.env.CHROME_PATH || ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium-browser', '/usr/bin/chromium'].find(existsSync);
-const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: [
+// protocolTimeout: one browser command (such as waiting for a transcript) may take longer than
+// puppeteer's default 3 minutes when the large "Most accurate" model loads on a slow build machine.
+const browser = await puppeteer.launch({ executablePath: chrome, headless: true, protocolTimeout: 1800000, args: [
   '--no-sandbox',
   '--use-fake-ui-for-media-stream', // auto-allow the microphone
   '--use-fake-device-for-media-stream',
