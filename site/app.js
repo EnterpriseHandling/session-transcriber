@@ -30,8 +30,6 @@ const el = {
   stepForm: $('step-form'), formStart: $('form-start'), formBegin: $('form-begin'), formBody: $('form-body'), formRows: $('form-rows'),
   formCount: $('form-count'), formPdf: $('form-pdf'), formDelete: $('form-delete'), formStatus: $('form-status'),
   fTitle: $('f-title'), fName: $('f-name'), fTutor: $('f-tutor'),
-  fLogo: $('f-logo'), fLogoImg: $('f-logo-img'), fLogoNone: $('f-logo-none'), fLogoRemove: $('f-logo-remove'),
-  fFoot: $('f-foot'), fFootImg: $('f-foot-img'), fFootNone: $('f-foot-none'), fFootRemove: $('f-foot-remove'),
 };
 const DEFAULT_TITLE = 'CSK – L2 Recorded Skills Transcript';
 
@@ -211,7 +209,7 @@ el.cancel.addEventListener('click', () => { worker.postMessage({ type: 'cancel' 
 async function start() {
   if (!state.file || state.running) return;
   if (state.draft) {
-    if (!window.confirm('This starts a new transcript. Your college form stays saved on this Chromebook and can be opened again from step 1. Continue?')) return;
+    if (!window.confirm('This starts a new transcript. Your college form stays saved on this device and can be opened again from step 1. Continue?')) return;
   } else if (hasTranscript() && state.dirty && !window.confirm('This replaces the transcript below, which has not been saved. Continue?')) return;
   const closing = closeForm();
   el.stepForm.hidden = true;
@@ -381,7 +379,7 @@ el.copy.addEventListener('click', async () => {
 
 el.clear.addEventListener('click', async () => {
   const also = [];
-  if (state.session) also.push('the recording kept on this Chromebook');
+  if (state.session) also.push('the recording kept on this device');
   if (state.draft) also.push('the college form and your commentary');
   if (also.length) {
     if (!window.confirm(`This also deletes ${also.join(' and ')}. Save as files first if you need them. Delete everything?`)) return;
@@ -445,7 +443,7 @@ function roughly(seconds) {
   return m === 1 ? '1 minute' : `${m} minutes`;
 }
 
-// ---------- recording on this Chromebook ----------
+// ---------- recording on this device ----------
 
 async function refreshKept() {
   const hide = new Set([state.recorder?.session?.id, state.session?.id].filter(Boolean));
@@ -602,7 +600,7 @@ async function finishRecording() {
       el.saved.textContent = '';
     }
   } catch (err) {
-    showError(`The recording could not be finished: ${err.message}. It is still kept on this Chromebook.`);
+    showError(`The recording could not be finished: ${err.message}. It is still kept on this device.`);
     state.recorder = null;
     setRecordingUi('idle');
   }
@@ -644,7 +642,7 @@ el.recSave.addEventListener('click', () => {
 
 el.recDelete.addEventListener('click', async () => {
   if (!state.session) return;
-  if (!window.confirm('Delete this recording from this Chromebook? This cannot be undone. Any saved copies are not affected.')) return;
+  if (!window.confirm('Delete this recording from this device? This cannot be undone. Any saved copies are not affected.')) return;
   const id = state.session.id;
   await deleteKept(id);
   state.session = null;
@@ -931,6 +929,11 @@ async function closeForm() {
 
 const when = (ms) => new Date(ms).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
+$('go-form').addEventListener('click', () => {
+  el.stepForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  (form.active ? el.formRows.querySelector('textarea') : el.formBegin)?.focus({ preventScroll: true });
+});
+
 el.formBegin.addEventListener('click', async () => {
   if (!hasTranscript() || state.running) return;
   form.generate();
@@ -963,9 +966,9 @@ function saveNow() {
     sessionId: state.session?.id || null,
   };
   state.saving = state.saving.then(() => saveDraft(draft, content)).then(() => {
-    if (state.draft === draft) el.formStatus.textContent = `Saved on this Chromebook, encrypted, at ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`;
+    if (state.draft === draft) el.formStatus.textContent = `Saved on this device, encrypted, at ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`;
   }).catch((err) => {
-    el.formStatus.textContent = `Saving on this Chromebook failed (${err.message || err}). The storage may be full. Save the PDF now so nothing is lost.`;
+    el.formStatus.textContent = `Saving on this device failed (${err.message || err}). The storage may be full. Save the PDF now so nothing is lost.`;
   });
   return state.saving;
 }
@@ -981,7 +984,7 @@ async function dropDraft() {
 
 el.formDelete.addEventListener('click', async () => {
   if (!state.draft) return;
-  if (!window.confirm('Delete this college form and all your commentary from this Chromebook? This cannot be undone. Any PDF you saved is not affected. The transcript stays on screen.')) return;
+  if (!window.confirm('Delete this college form and all your commentary from this device? This cannot be undone. Any PDF you saved is not affected. The transcript stays on screen.')) return;
   await dropDraft();
   await closeForm();
 });
@@ -1057,7 +1060,7 @@ async function openDraft(id) {
   el.stepForm.scrollIntoView({ block: 'start' });
 }
 
-// ----- form details: title, tutor and pictures (remembered on this device only) -----
+// ----- form details: title and tutor (remembered on this device only) -----
 
 function stored(key) { try { return localStorage.getItem(key) || ''; } catch (_) { return ''; } }
 el.fTitle.value = stored('st-form-title') || DEFAULT_TITLE;
@@ -1069,46 +1072,9 @@ el.fTitle.addEventListener('change', () => {
 });
 el.fTutor.addEventListener('change', () => remember('st-tutor', el.fTutor.value.trim()));
 
-const pictures = {
-  logo: { key: 'st-logo', input: el.fLogo, img: el.fLogoImg, none: el.fLogoNone, remove: el.fLogoRemove, max: [700, 400] },
-  foot: { key: 'st-foot', input: el.fFoot, img: el.fFootImg, none: el.fFootNone, remove: el.fFootRemove, max: [1600, 300] },
-};
-function showPicture(p) {
-  const url = stored(p.key);
-  p.img.hidden = !url;
-  p.none.hidden = !!url;
-  p.remove.hidden = !url;
-  if (url) p.img.src = url; else p.img.removeAttribute('src');
-}
-for (const p of Object.values(pictures)) {
-  showPicture(p);
-  p.input.addEventListener('change', async () => {
-    const file = p.input.files[0];
-    p.input.value = '';
-    if (!file) return;
-    try {
-      const url = await toPng(file, p.max);
-      localStorage.setItem(p.key, url);
-      el.formStatus.textContent = '';
-    } catch (err) {
-      el.formStatus.textContent = /quota/i.test(String(err)) ? 'That picture is too large to remember. Try a smaller screenshot.' : 'That picture could not be used. Choose a PNG or JPEG screenshot.';
-    }
-    showPicture(p);
-  });
-  p.remove.addEventListener('click', () => { remember(p.key, ''); showPicture(p); });
-}
-
-// Shrink a chosen picture to a sensible size and store it as PNG (which the PDF can use).
-async function toPng(file, [maxW, maxH]) {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, maxW / bitmap.width, maxH / bitmap.height);
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close?.();
-  return canvas.toDataURL('image/png');
-}
+// Logo pictures were tried and dropped (1 Dec): remove any left from testing.
+remember('st-logo', '');
+remember('st-foot', '');
 
 el.formPdf.addEventListener('click', async () => {
   if (!form.active) return;
@@ -1122,8 +1088,6 @@ el.formPdf.addEventListener('click', async () => {
       candidate: el.fName.value.trim(),
       tutor: el.fTutor.value.trim(),
       rows: form.exportRows(),
-      logo: stored('st-logo'),
-      footerPicture: stored('st-foot'),
     });
     const stem = state.file ? state.file.name.replace(/\.[^.]+$/, '') : 'Session';
     const a = document.createElement('a');

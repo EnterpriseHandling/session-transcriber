@@ -58,15 +58,15 @@
 
   <section id="step-file" class="card" hidden>
     <h2><span class="num">1</span> Get the recording</h2>
-    <p class="hint">Pick a WAV or MP3 file from the recorder, or record here on this Chromebook.</p>
+    <p class="hint">Pick a WAV or MP3 file from the recorder, or record here on this device.</p>
 
     <div id="drafts" class="kept drafts" hidden>
-      <p class="kept-title">College forms in progress on this Chromebook</p>
+      <p class="kept-title">College forms in progress on this device</p>
       <ul id="drafts-list"></ul>
     </div>
 
     <div id="kept" class="kept" hidden>
-      <p class="kept-title">Recordings kept on this Chromebook</p>
+      <p class="kept-title">Recordings kept on this device</p>
       <ul id="kept-list"></ul>
     </div>
 
@@ -80,7 +80,7 @@
       <label class="field" for="mic">Microphone
         <select id="mic"><option value="">Default microphone</option></select>
       </label>
-      <p class="hint">Keep the Chromebook plugged in with the lid open, and keep this page on screen while recording. The app stops the Chromebook going to sleep while it is on screen. The recording is saved every few seconds, so a crash loses almost nothing.</p>
+      <p class="hint">Keep the device plugged in, and keep this page on screen while recording. The app stops the screen going to sleep while it is on screen. The recording is saved every few seconds, so a crash loses almost nothing.</p>
       <div class="rec-status">
         <span id="rec-dot" class="rec-dot" aria-hidden="true"></span>
         <span id="rec-time" class="rec-time" aria-live="off">00:00</span>
@@ -98,7 +98,7 @@
     <p id="file-info" class="file-info" aria-live="polite"></p>
     <audio id="player" controls hidden></audio>
     <div id="rec-actions" hidden>
-      <p class="hint">This recording is kept on this Chromebook, encrypted, until you delete it.</p>
+      <p class="hint">This recording is kept on this device, encrypted, until you delete it.</p>
       <div class="row">
         <button id="rec-save" class="btn">Save recording as a file</button>
         <button id="rec-delete" class="btn danger">Delete recording</button>
@@ -131,7 +131,7 @@
   </section>
 
   <section id="step-out" class="card" hidden>
-    <h2><span class="num">3</span> Check and save</h2>
+    <h2><span class="num">3</span> Check the transcript</h2>
     <p class="hint">Read it through against the recording and correct any mistakes. Click a time to hear that part. Type in any line to change it. Press Enter inside a line to split it in two. Ctrl+Z undoes a change.</p>
     <div id="who" class="who" hidden></div>
     <div class="edit-bar">
@@ -139,62 +139,43 @@
       <button type="button" id="redo" class="btn small" disabled title="Redo (Ctrl+Y)">↷ Redo</button>
     </div>
     <div id="turns" class="turns" role="group" aria-label="Transcript"></div>
+    <div class="next-step">
+      <p><strong>Next:</strong> once the transcript looks right, carry on to step 4 to write your commentary on the college form. You don't need to export anything here first.</p>
+      <button type="button" id="go-form" class="btn primary">Go to the college form ↓</button>
+    </div>
+    <h3 class="sub">Export the transcript on its own <span>(optional)</span></h3>
     <label class="field pdf-name" for="pdf-name">Your name (for PDFs)
       <input id="pdf-name" type="text" maxlength="60" autocomplete="off" placeholder="Your full name">
     </label>
     <p class="hint">Shown at the bottom of every PDF page, followed by “private and confidential”, and as the candidate name on the college form. Remembered on this device only.</p>
     <div class="row">
-      <button id="save-pdf" class="btn primary">Save as PDF</button>
-      <button id="save" class="btn">Save as text file</button>
+      <button id="save-pdf" class="btn">Export raw transcript PDF</button>
+      <button id="save" class="btn">Export as text file</button>
       <button id="copy" class="btn">Copy</button>
       <button id="clear" class="btn danger">Clear everything</button>
     </div>
     <p id="saved" class="hint" role="status" aria-live="polite"></p>
   </section>
 
-  <section id="step-form" class="card wide" hidden>
+  <section id="step-form" class="card" hidden>
     <h2><span class="num">4</span> College form</h2>
     <p class="hint">Lays the transcript out like the college's Recorded Skills Transcript, with a box beside each part for your commentary. The Tutor feedback column is left blank for your tutor.</p>
     <div id="form-start">
       <button id="form-begin" class="btn primary">Start the college form</button>
-      <p class="hint">Once started, the transcript and your commentary are saved on this Chromebook as you type, encrypted, so you can close the app and carry on another day.</p>
+      <p class="hint">Once started, the transcript and your commentary are saved on this device as you type, encrypted, so you can close the app and carry on another day.</p>
     </div>
     <div id="form-body" hidden>
-      <details id="form-settings" class="form-settings">
-        <summary>Form details: title, names and college logo</summary>
-        <div class="form-grid">
-          <label class="field" for="f-title">Title
-            <input id="f-title" type="text" maxlength="90" autocomplete="off">
-          </label>
-          <label class="field" for="f-name">Name of candidate
-            <input id="f-name" type="text" maxlength="60" autocomplete="off" placeholder="Your full name">
-          </label>
-          <label class="field" for="f-tutor">Tutor
-            <input id="f-tutor" type="text" maxlength="60" autocomplete="off" placeholder="Tutor's name">
-          </label>
-        </div>
-        <div class="pics">
-          <div class="pic">
-            <p class="pic-title">College logo <span>(top right)</span></p>
-            <div class="pic-box"><img id="f-logo-img" alt="College logo" hidden><span id="f-logo-none">None chosen</span></div>
-            <div class="row">
-              <label class="btn small" for="f-logo">Choose picture</label>
-              <input id="f-logo" type="file" accept="image/png,image/jpeg,image/webp" class="visually-hidden">
-              <button type="button" id="f-logo-remove" class="link-btn" hidden>Remove</button>
-            </div>
-          </div>
-          <div class="pic">
-            <p class="pic-title">Footer picture <span>(bottom middle)</span></p>
-            <div class="pic-box"><img id="f-foot-img" alt="Footer picture" hidden><span id="f-foot-none">None chosen</span></div>
-            <div class="row">
-              <label class="btn small" for="f-foot">Choose picture</label>
-              <input id="f-foot" type="file" accept="image/png,image/jpeg,image/webp" class="visually-hidden">
-              <button type="button" id="f-foot-remove" class="link-btn" hidden>Remove</button>
-            </div>
-          </div>
-        </div>
-        <p class="hint">To get the pictures: open the college's blank form, press Ctrl + Shift + Show windows, drag a box around just the logo, then choose that screenshot here. Do the same for the strip at the bottom of the form. Title, names and pictures are remembered on this Chromebook only.</p>
-      </details>
+      <div class="form-grid">
+        <label class="field" for="f-title">Title
+          <input id="f-title" type="text" maxlength="90" autocomplete="off">
+        </label>
+        <label class="field" for="f-name">Name of candidate
+          <input id="f-name" type="text" maxlength="60" autocomplete="off" placeholder="Your full name">
+        </label>
+        <label class="field" for="f-tutor">Tutor
+          <input id="f-tutor" type="text" maxlength="60" autocomplete="off" placeholder="Tutor's name">
+        </label>
+      </div>
       <p class="hint">A new row starts at each Helper reply, with what the Helpee said before it. Use “New row here” and “Join with row above” to change the rows. You can correct the transcript here too. Press ▶ to hear a line.</p>
       <p id="form-count" class="form-count" aria-live="polite"></p>
       <div id="form-rows" class="form-rows" role="group" aria-label="College form"></div>
@@ -209,13 +190,13 @@
   <details class="card privacy">
     <summary>How this keeps recordings private</summary>
     <ul>
-      <li>Recordings are transcribed inside this browser, on this Chromebook.</li>
+      <li>Recordings are transcribed inside this browser, on this device.</li>
       <li>The app is blocked from contacting any other website, so audio and text cannot be sent anywhere.</li>
       <li>Files you choose from the recorder are not copied or kept. Close the tab and they are gone from the app.</li>
-      <li>Recordings made here are saved on this Chromebook as they record, encrypted with a key that never leaves this browser. They stay until you press Delete.</li>
-      <li>A college form you start is saved on this Chromebook as you type (the transcript and your commentary), encrypted in the same way. It stays until you press Delete.</li>
-      <li>Saved transcripts and recordings go where you choose. Keep them on this Chromebook, not in Google Drive or another online folder.</li>
-      <li>Otherwise the app only remembers your name, the tutor's name, the form title and logo pictures, and your audio settings.</li>
+      <li>Recordings made here are saved on this device as they record, encrypted with a key that never leaves this browser. They stay until you press Delete.</li>
+      <li>A college form you start is saved on this device as you type (the transcript and your commentary), encrypted in the same way. It stays until you press Delete.</li>
+      <li>Saved transcripts and recordings go where you choose. Keep them on this device, not in Google Drive or another online folder.</li>
+      <li>Otherwise the app only remembers your name, the tutor's name, the form title and your audio settings.</li>
       <li>It works with no internet connection once it has been opened once online.</li>
     </ul>
     <p class="hint">Transcripts are a machine's best attempt and will contain mistakes. Always check them against the recording.</p>

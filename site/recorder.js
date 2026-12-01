@@ -152,7 +152,7 @@ export class Recorder {
       const seq = this.seq++;
       const duration = Math.round(this.elapsed);
       this.saving = this.saving.then(() => this.saveChunk(seq, e.data, duration)).catch((err) => {
-        if (!this.saveFailed) { this.saveFailed = err; this.onError(new Error('Saving the recording on this Chromebook failed. The storage may be full.')); }
+        if (!this.saveFailed) { this.saveFailed = err; this.onError(new Error('Saving the recording on this device failed. The storage may be full.')); }
       });
     };
     for (const track of this.stream.getAudioTracks()) {

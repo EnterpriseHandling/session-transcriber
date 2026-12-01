@@ -327,7 +327,7 @@ try {
     check('college form: a new row starts after each Helper line', frows.length >= 2 && frows.slice(0, -1).every((r) => r.who[r.who.length - 1] === 'Helper'), `${frows.length} rows`);
     const NOTE = 'Zebra reflection about my open question';
     await page.type('#form-rows textarea', NOTE, { delay: 5 });
-    await page.waitForFunction(() => /Saved on this Chromebook/.test(document.getElementById('form-status').textContent), { timeout: 10000 });
+    await page.waitForFunction(() => /Saved on this device/.test(document.getElementById('form-status').textContent), { timeout: 10000 });
     const draftStore = await page.evaluate(async (note) => {
       const db = await new Promise((r) => { const q = indexedDB.open('st-recorder'); q.onsuccess = () => r(q.result); });
       const all = await new Promise((r) => { const q = db.transaction('drafts').objectStore('drafts').getAll(); q.onsuccess = () => r(q.result); });
