@@ -209,7 +209,7 @@ el.cancel.addEventListener('click', () => { worker.postMessage({ type: 'cancel' 
 async function start() {
   if (!state.file || state.running) return;
   if (state.draft) {
-    if (!window.confirm('This starts a new transcript. Your college form stays saved on this device and can be opened again from step 1. Continue?')) return;
+    if (!window.confirm('This starts a new transcript. Your assessor feedback form stays saved on this device and can be opened again from step 1. Continue?')) return;
   } else if (hasTranscript() && state.dirty && !window.confirm('This replaces the transcript below, which has not been saved. Continue?')) return;
   const closing = closeForm();
   el.stepForm.hidden = true;
@@ -380,7 +380,7 @@ el.copy.addEventListener('click', async () => {
 el.clear.addEventListener('click', async () => {
   const also = [];
   if (state.session) also.push('the recording kept on this device');
-  if (state.draft) also.push('the college form and your commentary');
+  if (state.draft) also.push('the assessor feedback form and your commentary');
   if (also.length) {
     if (!window.confirm(`This also deletes ${also.join(' and ')}. Save as files first if you need them. Delete everything?`)) return;
     if (state.session) await deleteKept(state.session.id);
@@ -984,7 +984,7 @@ async function dropDraft() {
 
 el.formDelete.addEventListener('click', async () => {
   if (!state.draft) return;
-  if (!window.confirm('Delete this college form and all your commentary from this device? This cannot be undone. Any PDF you saved is not affected. The transcript stays on screen.')) return;
+  if (!window.confirm('Delete this assessor feedback form and all your commentary from this device? This cannot be undone. Any PDF you saved is not affected. The transcript stays on screen.')) return;
   await dropDraft();
   await closeForm();
 });
@@ -1004,7 +1004,7 @@ async function refreshDrafts() {
     del.className = 'btn danger';
     del.textContent = 'Delete';
     del.addEventListener('click', async () => {
-      if (!window.confirm(`Delete the college form (${d.label.toLowerCase()}) and its commentary? This cannot be undone.`)) return;
+      if (!window.confirm(`Delete the assessor feedback form (${d.label.toLowerCase()}) and its commentary? This cannot be undone.`)) return;
       await deleteDraft(d.id);
       await refreshDrafts();
     });
@@ -1022,7 +1022,7 @@ async function openDraft(id) {
   if (state.running || state.recorder) return;
   if (!state.draft && state.dirty && hasTranscript() && !window.confirm('This replaces the transcript on screen, which has not been saved. Continue?')) return;
   let saved;
-  try { saved = await loadDraft(id); } catch (err) { showError(`That college form could not be opened: ${err.message || err}`); return; }
+  try { saved = await loadDraft(id); } catch (err) { showError(`That assessor feedback form could not be opened: ${err.message || err}`); return; }
   await closeForm();
   const c = saved.content;
   state.people = (c.people && c.people.length ? c.people : c.names).slice();
@@ -1092,12 +1092,12 @@ el.formPdf.addEventListener('click', async () => {
     const stem = state.file ? state.file.name.replace(/\.[^.]+$/, '') : 'Session';
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-    a.download = `${stem} college form.pdf`;
+    a.download = `${stem} assessor feedback form.pdf`;
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    el.formStatus.textContent = 'College form PDF saved to this device. Keep it out of shared or online folders. Your draft is still saved here.';
+    el.formStatus.textContent = 'Assessor feedback form PDF saved to this device. Keep it out of shared or online folders. Your draft is still saved here.';
   } catch (err) {
     el.formStatus.textContent = `The PDF could not be made (${err.message || err}). Your commentary is still saved here.`;
   } finally {

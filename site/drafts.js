@@ -43,7 +43,7 @@ export async function saveDraft({ id, created, label }, content) {
 export async function loadDraft(id) {
   const db = await openDb();
   const row = await promisify(db.transaction('drafts').objectStore('drafts').get(id));
-  if (!row) throw new Error('That college form is no longer on this device.');
+  if (!row) throw new Error('That assessor feedback form is no longer on this device.');
   const key = await getKey();
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: row.iv }, key, row.data);
   return { meta: { id: row.id, created: row.created, updated: row.updated, label: row.label }, content: JSON.parse(dec.decode(plain)) };
