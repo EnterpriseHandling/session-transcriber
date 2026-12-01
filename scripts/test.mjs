@@ -341,6 +341,11 @@ try {
     check('works with the network switched off, speaker labels included', plain(offline.text).includes('one box') && new Set(offline.rows.map((r) => r.who)).size === 2, `${offline.seconds.toFixed(1)} s`);
 
     // ---- 7. college form (still offline) ----
+    await page.click('#go-form');
+    check('step 4 opens as its own page', await page.evaluate(() => getComputedStyle(document.getElementById('step-out')).display === 'none' && getComputedStyle(document.getElementById('step-form')).display !== 'none'));
+    await page.goBack();
+    check("the browser's Back button returns to the transcript", await page.evaluate(() => getComputedStyle(document.getElementById('step-out')).display !== 'none' && getComputedStyle(document.getElementById('step-form')).display === 'none'));
+    await page.click('#go-form');
     await page.click('#form-begin');
     await page.waitForFunction(() => !document.getElementById('form-body').hidden);
     const formRows = () => page.$$eval('#form-rows .frow:not(.fhead)', (els) => els.map((el) => ({

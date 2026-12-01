@@ -259,11 +259,17 @@ progress::-moz-progress-bar { background: var(--teal-2); border-radius: 99px; }
 .pdf-name { margin-top: 0.6rem; }
 .next-step { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: center; justify-content: space-between; margin: 1rem 0 0.4rem; padding: 0.8rem 1rem; border-radius: 12px; background: var(--sage-soft); border: 1px solid #cfe0da; color: var(--teal); }
 .next-step p { margin: 0; flex: 1 1 18rem; font-size: 0.93rem; }
-#step-out:has(~ #step-form[hidden]) .next-step { display: none; }
+main:has(#step-form[hidden]) .next-step { display: none; }
 h3.sub { font-size: 0.98rem; font-weight: 600; color: var(--ink); margin: 1.3rem 0 0; padding-top: 1rem; border-top: 1px solid var(--line); }
 h3.sub span { font-weight: 400; color: var(--muted); }
 .pdf-name input { font: inherit; font-weight: 400; padding: 0.5rem 0.6rem; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
 .pdf-name + .hint { margin: 0.3rem 0 0; }
+
+/* ---------- step 4: its own page ---------- */
+/* Steps 1-3 and step 4 are two "pages": main.on-form shows step 4 only. */
+main.on-form #step-file, main.on-form #step-run, main.on-form #step-out { display: none; }
+main:not(.on-form) #step-form { display: none; }
+.page-nav { margin: -0.2rem 0 0.8rem; }
 
 /* ---------- step 4: college form ---------- */
 .drafts { border-color: var(--sage); background: var(--sage-soft); }

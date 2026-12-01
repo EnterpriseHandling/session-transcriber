@@ -214,6 +214,7 @@ async function start() {
   } else if (hasTranscript() && state.dirty && !window.confirm('This replaces the transcript below, which has not been saved. Continue?')) return;
   const closing = closeForm();
   el.stepForm.hidden = true;
+  leaveFormPage();
   state.running = true;
   state.duration = 0;
   el.error.hidden = true;
@@ -390,6 +391,7 @@ el.clear.addEventListener('click', async () => {
   } else if (state.dirty && hasTranscript() && !window.confirm('Clear the recording and the unsaved transcript from this page?')) return;
   await closeForm();
   el.stepForm.hidden = true;
+  leaveFormPage();
   if (state.running) worker.postMessage({ type: 'cancel' });
   if (state.url) URL.revokeObjectURL(state.url);
   Object.assign(state, { file: null, url: null, dirty: false, session: null });
@@ -594,6 +596,7 @@ async function finishRecording() {
     if (result) {
       await closeForm();
       el.stepForm.hidden = true;
+      leaveFormPage();
       transcript.reset({ names: peopleNames(), labelled: false });
       el.stepOut.hidden = true;
       state.dirty = false;
@@ -925,6 +928,7 @@ function showForm() {
   el.formBody.hidden = false;
   form.sig = '';
   form.refresh();
+  form.regrow();
   showCount();
 }
 
@@ -944,10 +948,27 @@ async function closeForm() {
 
 const when = (ms) => new Date(ms).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
-$('go-form').addEventListener('click', () => {
-  el.stepForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  (form.active ? el.formRows.querySelector('textarea') : el.formBegin)?.focus({ preventScroll: true });
+// Steps 1-3 and step 4 are two pages. The browser's Back button returns to the transcript.
+const mainEl = document.querySelector('main');
+function showPage(onForm, { push = true } = {}) {
+  if (onForm && el.stepForm.hidden) onForm = false;
+  const was = mainEl.classList.contains('on-form');
+  mainEl.classList.toggle('on-form', onForm);
+  if (push && onForm && !was) history.pushState({ page: 'form' }, '', '#form');
+  if (push && !onForm && was && history.state?.page === 'form') { history.back(); return; }
+  window.scrollTo({ top: 0 });
+  if (onForm) form.regrow();
+  if (onForm) (form.active ? el.formRows.querySelector('textarea') : el.formBegin)?.focus({ preventScroll: true });
+}
+window.addEventListener('popstate', () => {
+  const onForm = history.state?.page === 'form';
+  mainEl.classList.toggle('on-form', onForm && !el.stepForm.hidden);
+  if (onForm) form.regrow();
+  window.scrollTo({ top: 0 });
 });
+if (location.hash === '#form') history.replaceState(null, '', location.pathname + location.search);
+$('go-form').addEventListener('click', () => showPage(true));
+$('back-form').addEventListener('click', () => showPage(false));
 
 el.formBegin.addEventListener('click', async () => {
   if (!hasTranscript() || state.running) return;
@@ -1072,7 +1093,7 @@ async function openDraft(id) {
   el.formStatus.textContent = `Opened. Last saved ${when(saved.meta.updated)}.`;
   await refreshDrafts();
   await refreshKept();
-  el.stepForm.scrollIntoView({ block: 'start' });
+  showPage(true);
 }
 
 // ----- form details: title and tutor (remembered on this device only) -----
@@ -1125,3 +1146,9 @@ async function saveForm(kind) {
 }
 el.formPdf.addEventListener('click', () => saveForm('pdf'));
 el.formDocx.addEventListener('click', () => saveForm('docx'));
+
+// Step 4 has gone (new transcript, new recording or cleared): show steps 1-3 again.
+function leaveFormPage() {
+  document.querySelector('main').classList.remove('on-form');
+  if (history.state?.page === 'form') history.replaceState(null, '', location.pathname + location.search);
+}

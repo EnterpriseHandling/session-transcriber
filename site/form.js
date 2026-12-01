@@ -76,6 +76,9 @@ export class CollegeForm {
     return out;
   }
 
+  /** Size every commentary box to its text (after the page is shown). */
+  regrow() { this.root.querySelectorAll('textarea').forEach(grow); }
+
   get counts() {
     const rows = this.rows();
     return { rows: rows.length, done: rows.filter((r) => r.meta.comment.trim()).length };
@@ -258,6 +261,7 @@ export class CollegeForm {
 }
 
 function grow(box) {
+  if (!box.offsetParent) return; // hidden (on the other page): sized when shown
   box.style.height = 'auto';
   box.style.height = `${Math.max(box.scrollHeight + 2, 64)}px`;
 }
