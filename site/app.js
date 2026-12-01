@@ -213,7 +213,8 @@ async function start() {
   if (state.draft) {
     if (!window.confirm('This starts a new transcript. Your college form stays saved on this Chromebook and can be opened again from step 1. Continue?')) return;
   } else if (hasTranscript() && state.dirty && !window.confirm('This replaces the transcript below, which has not been saved. Continue?')) return;
-  await closeForm();
+  const closing = closeForm();
+  el.stepForm.hidden = true;
   state.running = true;
   state.duration = 0;
   el.error.hidden = true;
@@ -227,6 +228,7 @@ async function start() {
   try {
     el.status.textContent = 'Reading the recording…';
     el.bar.removeAttribute('value');
+    await closing;
     const audio = await decode(state.file);
     if (audio.length < SR / 2) throw new Error('That recording is empty or too short.');
     el.status.textContent = 'Loading the speech engine…';
@@ -913,15 +915,17 @@ function showForm() {
   showCount();
 }
 
-// Close the form on screen (it stays saved). Waits for any save in progress first.
+// Close the form on screen (it stays saved). The screen changes straight away; the
+// returned promise finishes once the last save is written.
 async function closeForm() {
-  if (state.draft) await saveNow();
+  const saving = state.draft ? saveNow() : null; // takes its copy of the transcript right now
   state.draft = null;
   form.clear();
   el.formBody.hidden = true;
   el.formStart.hidden = false;
   el.formStatus.textContent = '';
   el.formCount.textContent = '';
+  if (saving) await saving;
   await refreshDrafts();
 }
 
