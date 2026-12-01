@@ -25,6 +25,9 @@ await cp(join(root, 'node_modules/@fontsource-variable/inter/LICENSE'), join(dis
 await cp(join(root, 'node_modules/pdf-lib/dist/pdf-lib.min.js'), join(dist, 'vendor/pdf-lib.min.js')); // the self-contained build
 await cp(join(root, 'node_modules/pdf-lib/LICENSE.md'), join(dist, 'vendor/LICENSE-pdf-lib.txt')).catch(() => {});
 await cp(join(root, 'node_modules/@pdf-lib/fontkit/dist/fontkit.umd.min.js'), join(dist, 'vendor/fontkit.umd.min.js'));
+// Word export of the Assessor Feedback Form: docx (MIT), self-contained browser build.
+await cp(join(root, 'node_modules/docx/dist/index.mjs'), join(dist, 'vendor/docx.mjs'));
+await cp(join(root, 'node_modules/docx/LICENSE'), join(dist, 'vendor/LICENSE-docx.txt'));
 // MP3 export of recordings: LAME encoder (lamejs, LGPL-3.0), unmodified.
 await cp(join(root, 'node_modules/@breezystack/lamejs/dist/lamejs.js'), join(dist, 'vendor/lamejs.js'));
 await cp(join(root, 'node_modules/@breezystack/lamejs/LICENSE'), join(dist, 'vendor/LICENSE-lamejs.txt'));

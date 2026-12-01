@@ -54,9 +54,9 @@ body {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  max-width: 48rem;
+  max-width: none;
   margin: 0 auto;
-  padding: 1.6rem 1.1rem 0.6rem;
+  padding: 1.6rem 1.6rem 0.6rem;
 }
 .brand { display: flex; gap: 0.9rem; align-items: center; }
 .brand img { flex: none; display: block; }
@@ -99,7 +99,7 @@ h1 {
 .audio-grid .meter { max-width: 10rem; }
 #set-note:empty { display: none; }
 
-main { width: 100%; max-width: 48rem; margin: 0 auto; padding: 0.4rem 1.1rem 2rem; flex: 1; }
+main { width: 100%; margin: 0 auto; padding: 0.4rem 1.6rem 2rem; flex: 1; }
 
 /* ---------- cards ---------- */
 .card {
@@ -239,7 +239,7 @@ progress::-moz-progress-bar { background: var(--teal-2); border-radius: 99px; }
 .who-play { font: inherit; font-size: 0.75rem; width: 1.9rem; height: 1.9rem; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--teal); cursor: pointer; flex: none; }
 .who-quote { color: var(--muted); font-size: 0.9rem; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .edit-bar { display: flex; gap: 0.5rem; justify-content: flex-end; margin-bottom: 0.5rem; }
-.turns { border: 1px solid var(--line); border-radius: 12px; background: #fcfdfd; padding: 0.5rem 0.4rem; max-height: 34rem; overflow-y: auto; }
+.turns { border: 1px solid var(--line); border-radius: 12px; background: #fcfdfd; padding: 0.5rem 0.4rem; max-height: 70vh; overflow-y: auto; }
 .turn { display: grid; grid-template-columns: auto auto 1fr auto; column-gap: 0.6rem; align-items: start; padding: 0.4rem 0.5rem 0.4rem 0.6rem; border-left: 4px solid transparent; border-radius: 4px; }
 .turn[class*="sp-"] { border-left-color: var(--sp); margin: 0.15rem 0; }
 .turn:focus-within { background: #f4f8f7; }
@@ -268,7 +268,7 @@ h3.sub span { font-weight: 400; color: var(--muted); }
 /* ---------- step 4: college form ---------- */
 .drafts { border-color: var(--sage); background: var(--sage-soft); }
 .drafts li { border-top-color: #cfe0da; }
-.form-grid { margin: 0.4rem 0 1rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.8rem 1.2rem; }
+.form-grid { max-width: 60rem; margin: 0.4rem 0 1rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.8rem 1.2rem; }
 .form-grid input { font: inherit; font-weight: 400; padding: 0.5rem 0.6rem; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
 .form-count { font-weight: 600; color: var(--teal); margin: 0.2rem 0 0.5rem; }
 .form-count:empty { display: none; }
@@ -317,7 +317,7 @@ h3.sub span { font-weight: 400; color: var(--muted); }
   color: var(--muted);
   font-size: 0.8rem;
 }
-.foot p { margin: 0; max-width: 34rem; }
+.foot p { margin: 0; max-width: 40rem; }
 
 .visually-hidden {
   position: absolute;

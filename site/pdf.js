@@ -241,7 +241,7 @@ export async function makeFormPdf(data) {
 
   const [W, H] = A4L;
   const tableW = W - F.left - F.right;
-  const colW = [tableW * 0.47, tableW * 0.39];
+  const colW = [tableW * 0.38, tableW * 0.32]; // the rest (30%) is the Tutor feedback column; matches docx-form.js
   colW.push(tableW - colW[0] - colW[1]);
   const colX = [F.left, F.left + colW[0], F.left + colW[0] + colW[1], F.left + tableW];
   const PAD = 8;

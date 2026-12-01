@@ -28,7 +28,7 @@ const el = {
   recStop: $('rec-stop'), recCancel: $('rec-cancel'), recActions: $('rec-actions'), recSave: $('rec-save'), recDelete: $('rec-delete'),
   drafts: $('drafts'), draftsList: $('drafts-list'),
   stepForm: $('step-form'), formStart: $('form-start'), formBegin: $('form-begin'), formBody: $('form-body'), formRows: $('form-rows'),
-  formCount: $('form-count'), formPdf: $('form-pdf'), formDelete: $('form-delete'), formStatus: $('form-status'),
+  formCount: $('form-count'), formPdf: $('form-pdf'), formDocx: $('form-docx'), formDelete: $('form-delete'), formStatus: $('form-status'),
   fTitle: $('f-title'), fName: $('f-name'), fTutor: $('f-tutor'),
 };
 const DEFAULT_TITLE = 'CSK – L2 Recorded Skills Transcript';
@@ -1091,31 +1091,37 @@ el.fTutor.addEventListener('change', () => remember('st-tutor', el.fTutor.value.
 remember('st-logo', '');
 remember('st-foot', '');
 
-el.formPdf.addEventListener('click', async () => {
+// Save the form as a PDF or a Word document, both made on this device.
+async function saveForm(kind) {
   if (!form.active) return;
-  el.formPdf.disabled = true;
-  el.formStatus.textContent = 'Making the PDF…';
+  const word = kind === 'docx';
+  el.formPdf.disabled = el.formDocx.disabled = true;
+  el.formStatus.textContent = word ? 'Making the Word document…' : 'Making the PDF…';
   try {
     await saveNow();
-    const { makeFormPdf } = await import('./pdf.js');
-    const bytes = await makeFormPdf({
+    const data = {
       title: el.fTitle.value.trim() || DEFAULT_TITLE,
       candidate: el.fName.value.trim(),
       tutor: el.fTutor.value.trim(),
       rows: form.exportRows(),
-    });
+    };
+    const blob = word
+      ? await (await import('./docx-form.js')).makeFormDocx(data)
+      : new Blob([await (await import('./pdf.js')).makeFormPdf(data)], { type: 'application/pdf' });
     const stem = state.file ? state.file.name.replace(/\.[^.]+$/, '') : 'Session';
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-    a.download = `${stem} assessor feedback form.pdf`;
+    a.href = URL.createObjectURL(blob);
+    a.download = `${stem} assessor feedback form.${word ? 'docx' : 'pdf'}`;
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    el.formStatus.textContent = 'Assessor feedback form PDF saved to this device. Keep it out of shared or online folders. Your draft is still saved here.';
+    el.formStatus.textContent = `${word ? 'Word document' : 'PDF'} saved to your Downloads folder. Keep it out of shared or online folders. Your draft is still saved here.`;
   } catch (err) {
-    el.formStatus.textContent = `The PDF could not be made (${err.message || err}). Your commentary is still saved here.`;
+    el.formStatus.textContent = `The ${word ? 'Word document' : 'PDF'} could not be made (${err.message || err}). Your commentary is still saved here.`;
   } finally {
-    el.formPdf.disabled = false;
+    el.formPdf.disabled = el.formDocx.disabled = false;
   }
-});
+}
+el.formPdf.addEventListener('click', () => saveForm('pdf'));
+el.formDocx.addEventListener('click', () => saveForm('docx'));

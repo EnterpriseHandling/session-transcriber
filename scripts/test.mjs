@@ -209,6 +209,15 @@ try {
       return { size: bytes.length, head: String.fromCharCode(...bytes.slice(0, 5)) };
     });
     check('a college form PDF is made on the device', formPdf.head === '%PDF-' && formPdf.size > 20000, `${Math.round(formPdf.size / 1024)} KB`);
+    const formDocx = await page.evaluate(async () => {
+      const { makeFormDocx } = await import('./docx-form.js');
+      const rows = [{ lines: [{ person: 0, name: 'Helper', text: 'Hello there.' }], comment: 'First thoughts.\nSecond paragraph.' }, { lines: [{ person: 1, name: 'Helpee', text: 'Hi. '.repeat(400) }], comment: '' }];
+      const blob = await makeFormDocx({ title: 'CSK – L2 Recorded Skills Transcript', candidate: 'Test Name', tutor: 'Test Tutor', rows });
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      const text = new TextDecoder('latin1').decode(bytes);
+      return { size: bytes.length, zip: bytes[0] === 0x50 && bytes[1] === 0x4b, hasDoc: text.includes('word/document.xml') };
+    });
+    check('an assessor feedback form Word document is made on the device', formDocx.zip && formDocx.hasDoc && formDocx.size > 4000, `${Math.round(formDocx.size / 1024)} KB`);
     await page.click('#save-pdf');
     await page.waitForFunction(() => /PDF saved/.test(document.getElementById('saved').textContent) || !document.getElementById('error').hidden, { timeout: 30000 });
     check('Save as PDF works from the transcript', /PDF saved/.test(await page.$eval('#saved', (e) => e.textContent)), await page.$eval('#error', (e) => (e.hidden ? '' : e.textContent)));
@@ -357,6 +366,9 @@ try {
     await page.click('#form-pdf');
     await page.waitForFunction(() => /PDF saved|could not/.test(document.getElementById('form-status').textContent), { timeout: 30000 });
     check('Save college form as PDF works', /PDF saved/.test(await page.$eval('#form-status', (e) => e.textContent)), await page.$eval('#form-status', (e) => e.textContent));
+    await page.click('#form-docx');
+    await page.waitForFunction(() => /Word document saved|could not/.test(document.getElementById('form-status').textContent), { timeout: 30000 });
+    check('Save as Word document works (offline)', /Word document saved/.test(await page.$eval('#form-status', (e) => e.textContent)), await page.$eval('#form-status', (e) => e.textContent));
     await new Promise((r) => setTimeout(r, 1200));
     await page.goto(url, { waitUntil: 'load' });
     await ready();
