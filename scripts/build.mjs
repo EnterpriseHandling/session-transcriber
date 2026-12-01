@@ -25,6 +25,9 @@ await cp(join(root, 'node_modules/@fontsource-variable/inter/LICENSE'), join(dis
 await cp(join(root, 'node_modules/pdf-lib/dist/pdf-lib.min.js'), join(dist, 'vendor/pdf-lib.min.js')); // the self-contained build
 await cp(join(root, 'node_modules/pdf-lib/LICENSE.md'), join(dist, 'vendor/LICENSE-pdf-lib.txt')).catch(() => {});
 await cp(join(root, 'node_modules/@pdf-lib/fontkit/dist/fontkit.umd.min.js'), join(dist, 'vendor/fontkit.umd.min.js'));
+// MP3 export of recordings: LAME encoder (lamejs, LGPL-3.0), unmodified.
+await cp(join(root, 'node_modules/@breezystack/lamejs/dist/lamejs.js'), join(dist, 'vendor/lamejs.js'));
+await cp(join(root, 'node_modules/@breezystack/lamejs/LICENSE'), join(dist, 'vendor/LICENSE-lamejs.txt'));
 await mkdir(join(dist, 'fonts/pdf'), { recursive: true });
 await cp(join(root, 'node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf'), join(dist, 'fonts/pdf/Inter-Regular.ttf'));
 await cp(join(root, 'node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf'), join(dist, 'fonts/pdf/Inter-SemiBold.ttf'));

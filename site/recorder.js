@@ -101,10 +101,10 @@ export async function deleteKept(id) {
   await done(tx);
 }
 
-export function fileName(session) {
+export function fileName(session, ext = 'webm') {
   const d = new Date(session.started);
   const pad = (v) => String(v).padStart(2, '0');
-  return `Recording ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}-${pad(d.getMinutes())}.webm`;
+  return `Recording ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}-${pad(d.getMinutes())}.${ext}`;
 }
 
 export async function listMics() {

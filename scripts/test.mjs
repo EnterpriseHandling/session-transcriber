@@ -305,6 +305,19 @@ try {
     check('timer excludes the pause', length >= 22 && length <= 27, recInfo);
     const recorded = await transcribeLoaded();
     check('recording made in the app transcribes', heard(recorded.text), `${recorded.seconds.toFixed(1)} s`);
+    // Save recording as MP3: made on the device, a real MP3 of the right length.
+    await page.click('#rec-save');
+    await page.waitForFunction(() => /saved as an MP3|could not/.test(document.querySelector('#rec-actions .hint').textContent), { timeout: 120000 });
+    check('Save recording as MP3 works', /saved as an MP3/.test(await page.$eval('#rec-actions .hint', (e) => e.textContent)), await page.$eval('#rec-actions .hint', (e) => e.textContent));
+    const mp3 = await page.evaluate(async () => {
+      const blob = await (await fetch(document.getElementById('player').src)).blob();
+      const { toMp3 } = await import('./mp3.js');
+      const out = await toMp3(blob);
+      const head = new Uint8Array(await out.slice(0, 2).arrayBuffer());
+      const back = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await out.arrayBuffer());
+      return { size: out.size, sync: head[0] === 0xff && (head[1] & 0xe0) === 0xe0, seconds: back.duration };
+    });
+    check('the MP3 is valid and the full length', mp3.sync && Math.abs(mp3.seconds - length) <= 2, `${Math.round(mp3.size / 1024)} KB, ${mp3.seconds.toFixed(1)} s`);
     await page.click('#rec-delete');
     await page.waitForFunction(() => document.getElementById('kept').hidden);
     const after = await keptCount();

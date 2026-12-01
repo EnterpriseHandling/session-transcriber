@@ -189,6 +189,7 @@ function chooseFile(file, session = null) {
   state.file = file;
   state.session = session;
   el.recActions.hidden = !session;
+  el.recActions.querySelector('.hint').textContent = 'This recording is kept on this device, encrypted, until you delete it.';
   if (state.url) URL.revokeObjectURL(state.url);
   state.url = URL.createObjectURL(file);
   el.player.src = state.url;
@@ -628,16 +629,30 @@ function setRecordingUi(mode) {
   if (!on) { el.recTime.textContent = '00:00'; el.recTime.classList.remove('over'); el.level.style.width = '0'; }
 }
 
-el.recSave.addEventListener('click', () => {
-  if (!state.file || !state.session) return;
-  const a = document.createElement('a');
-  a.href = state.url;
-  a.download = fileName(state.session);
-  document.body.append(a);
-  a.click();
-  a.remove();
-  el.saved.textContent = '';
-  el.recActions.querySelector('.hint').textContent = 'Recording saved as a file. It is also still kept here until you delete it.';
+// Saves the recording as an MP3 (made on this device), which plays almost anywhere.
+el.recSave.addEventListener('click', async () => {
+  if (!state.file || !state.session || el.recSave.disabled) return;
+  const hint = el.recActions.querySelector('.hint');
+  const file = state.file;
+  const session = state.session;
+  el.recSave.disabled = true;
+  hint.textContent = 'Making the MP3…';
+  try {
+    const { toMp3 } = await import('./mp3.js');
+    const mp3 = await toMp3(file, (v) => { hint.textContent = `Making the MP3… ${Math.round(v * 100)}%`; });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(mp3);
+    a.download = fileName(session, 'mp3');
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    hint.textContent = 'Recording saved as an MP3 in your Downloads folder. The saved file is not encrypted: move it somewhere safe and keep it off Google Drive and other online folders. It is also still kept here until you delete it.';
+  } catch (err) {
+    hint.textContent = `The MP3 could not be made (${err.message || err}). The recording is still kept here.`;
+  } finally {
+    el.recSave.disabled = false;
+  }
 });
 
 el.recDelete.addEventListener('click', async () => {
