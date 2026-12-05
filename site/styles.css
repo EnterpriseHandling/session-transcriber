@@ -344,3 +344,33 @@ main:not(.on-form) #step-form { display: none; }
   h1 { font-size: 1.45rem; }
   .card { padding: 1rem; }
 }
+
+/* ---------- player bar (fixed at the bottom, on both pages) ---------- */
+body.has-dock { padding-bottom: 5.5rem; }
+.dock {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  background: var(--card); border-top: 2px solid var(--sage);
+  box-shadow: 0 -4px 18px rgba(31, 75, 85, 0.12);
+  padding: 0.55rem 1.2rem 0.4rem;
+}
+.dock-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.7rem; }
+.dock-play { min-width: 7.5rem; }
+.dock-time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.9rem; min-width: 7.5rem; text-align: center; }
+.dock-seek { flex: 1 1 12rem; accent-color: var(--teal); min-width: 8rem; height: 1.6rem; }
+.dock-speed { display: flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: var(--muted); }
+.dock-speed select { font: inherit; padding: 0.2rem 0.3rem; border: 1px solid var(--line); border-radius: 0.4rem; background: var(--card); color: var(--ink); }
+.dock-msg { margin: 0.2rem 0 0; font-size: 0.85rem; color: var(--bad); min-height: 0; }
+.dock-msg:empty { display: none; }
+.dock-show {
+  position: fixed; right: 1.2rem; bottom: 1rem; z-index: 20;
+  font: inherit; font-size: 0.9rem; cursor: pointer;
+  background: var(--teal); color: var(--on-teal); border: 0; border-radius: 999px;
+  padding: 0.55rem 1.1rem; box-shadow: var(--shadow);
+}
+.dock-show:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* the line being played */
+.playing-line { background: var(--warn-bg) !important; box-shadow: inset 3px 0 0 var(--warn-line); }
+@media (max-width: 40rem) {
+  body.has-dock { padding-bottom: 8.5rem; }
+  .dock-time { min-width: 0; }
+}

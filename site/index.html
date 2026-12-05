@@ -96,7 +96,6 @@
     </div>
 
     <p id="file-info" class="file-info" aria-live="polite"></p>
-    <audio id="player" controls hidden></audio>
     <div id="rec-actions" hidden>
       <p class="hint">This recording is kept on this device, encrypted, until you delete it.</p>
       <div class="row">
@@ -206,6 +205,32 @@
     <p class="hint" id="build"></p>
   </details>
 </main>
+<section id="dock" class="dock" aria-label="Recording player" hidden>
+  <audio id="player" preload="auto"></audio>
+  <div id="dock-controls" class="dock-row">
+    <button type="button" id="dock-back" class="btn small" title="Back 5 seconds" aria-label="Back 5 seconds">↺ 5s</button>
+    <button type="button" id="dock-play" class="btn primary dock-play" aria-label="Play">▶ Play</button>
+    <button type="button" id="dock-fwd" class="btn small" title="Forward 5 seconds" aria-label="Forward 5 seconds">5s ↻</button>
+    <span id="dock-time" class="dock-time">0:00 / 0:00</span>
+    <input id="dock-seek" class="dock-seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="Position in the recording">
+    <label class="dock-speed">Speed
+      <select id="dock-speed">
+        <option value="0.75">0.75×</option>
+        <option value="1" selected>1×</option>
+        <option value="1.25">1.25×</option>
+        <option value="1.5">1.5×</option>
+      </select>
+    </label>
+    <button type="button" id="dock-hide" class="btn small" aria-expanded="true">Hide player ▾</button>
+  </div>
+  <div id="dock-none" class="dock-row" hidden>
+    <span>No recording loaded, so the ▶ buttons can't play anything yet.</span>
+    <button type="button" id="dock-choose" class="btn primary">Choose the recording file</button>
+    <button type="button" id="dock-hide2" class="btn small">Hide ▾</button>
+  </div>
+  <p id="dock-msg" class="dock-msg" role="status" aria-live="polite"></p>
+</section>
+<button type="button" id="dock-show" class="dock-show" hidden aria-expanded="false">▶ Show player</button>
 <footer class="foot">
   <img src="mark.svg" alt="" width="22" height="22">
   <p>Prepared for Frances. Recordings and transcripts are processed on this device and are never uploaded.</p>

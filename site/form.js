@@ -217,6 +217,7 @@ export class CollegeForm {
   buildLine(turn) {
     const line = document.createElement('div');
     line.className = `fline${this.t.labelled ? ` sp-${turn.person}` : ''}`;
+    line.dataset.turn = turn.id;
 
     const time = document.createElement('button');
     time.type = 'button';

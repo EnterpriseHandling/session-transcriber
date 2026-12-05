@@ -368,6 +368,23 @@ try {
     await page.click('#form-rows .frow:nth-child(3) .fjoin');
     frows = await formRows();
     check('Join with row above keeps the commentary', frows[0].comment.includes(NOTE));
+    // Player bar on the form page: ▶ beside a line plays, the bar pauses, hides and shows.
+    const shown = (id) => page.$eval(id, (e) => !e.hidden && getComputedStyle(e).display !== 'none');
+    check('player bar shows on the assessor feedback form page', await shown('#dock') && await shown('#dock-controls'));
+    await (await page.$$('#form-rows .fline .ftime'))[1].click();
+    await page.waitForFunction(() => { const p = document.getElementById('player'); return !p.paused && p.currentTime > 0.5; }, { timeout: 10000 }).catch(() => {});
+    check('▶ beside a form line plays the recording', await page.$eval('#player', (p) => !p.paused && p.currentTime > 0.5), await page.$eval('#dock-time', (e) => e.textContent));
+    check('the line being played is highlighted', (await page.$$('.playing-line')).length >= 1);
+    await page.click('#dock-play');
+    check('Pause in the player bar pauses', await page.$eval('#player', (p) => p.paused));
+    await page.click('#dock-hide');
+    check('player bar hides to a small button', !(await shown('#dock')) && await shown('#dock-show'));
+    await page.click('#form-rows .fline .ftime');
+    await page.waitForFunction(() => !document.getElementById('player').paused, { timeout: 10000 }).catch(() => {});
+    check('▶ still plays with the player bar hidden', await page.$eval('#player', (p) => !p.paused));
+    await page.click('#dock-show');
+    check('player bar comes back', await shown('#dock') && !(await shown('#dock-show')));
+    await page.click('#dock-play');
     await page.click('#form-pdf');
     await page.waitForFunction(() => /PDF saved|could not/.test(document.getElementById('form-status').textContent), { timeout: 30000 });
     check('Save college form as PDF works', /PDF saved/.test(await page.$eval('#form-status', (e) => e.textContent)), await page.$eval('#form-status', (e) => e.textContent));
@@ -382,6 +399,13 @@ try {
     await page.waitForFunction(() => !document.getElementById('form-body').hidden);
     frows = await formRows();
     check('reopened college form has the commentary and rows', frows[0].comment.includes(NOTE) && (await page.$$eval('#turns .turn', (t) => t.length)) > 2);
+    check('reopened form without its audio says so in the player bar', await shown('#dock-none'));
+    await (await page.$('#file')).uploadFile(join(root, 'tests', 'dialogue.mp3'));
+    await page.waitForFunction(() => !document.getElementById('dock-controls').hidden, { timeout: 10000 }).catch(() => {});
+    await page.click('#form-rows .fline .ftime');
+    await page.waitForFunction(() => !document.getElementById('player').paused, { timeout: 10000 }).catch(() => {});
+    check('choosing the file again from step 4 brings ▶ back, form still open', await page.$eval('#player', (p) => !p.paused) && !(await page.$eval('#form-body', (e) => e.hidden)));
+    await page.click('#dock-play');
     await page.click('#form-delete');
     await page.waitForFunction(() => !document.getElementById('form-start').hidden);
     const draftsLeft = await page.evaluate(async () => (await (await import('./drafts.js')).listDrafts()).length);

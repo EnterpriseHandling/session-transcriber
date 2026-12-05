@@ -43,7 +43,7 @@ const state = {
   draft: null, saveTimer: null, saving: Promise.resolve(),
 };
 
-const play = (t) => { if (!el.player.hidden) { el.player.currentTime = Math.max(0, t - 0.3); el.player.play().catch(() => {}); } };
+// play() is defined with the player bar further down.
 const transcript = new Transcript({
   root: el.turns,
   whoRoot: el.who,
@@ -185,7 +185,18 @@ document.addEventListener('drop', (e) => {
   if (f && !state.running && !state.recorder) chooseFile(f);
 });
 
-function chooseFile(file, session = null) {
+// A file chosen from the dictaphone is read from the USB drive whenever it is played.
+// If the dictaphone is unplugged, or the device sleeps and remounts it, playback quietly
+// stops working. So a copy is held in memory (never stored) and used instead.
+async function chooseFile(file, session = null) {
+  if (!session) {
+    el.fileInfo.textContent = `Reading ${file.name}…`;
+    try { file = new File([await file.arrayBuffer()], file.name, { type: file.type, lastModified: file.lastModified }); }
+    catch (_) {
+      const m = 'That file could not be read. Check the recorder is still plugged in, then choose the file again.';
+      showError(m); dock.msg.textContent = m; el.fileInfo.textContent = ''; return;
+    }
+  }
   state.file = file;
   state.session = session;
   el.recActions.hidden = !session;
@@ -193,13 +204,13 @@ function chooseFile(file, session = null) {
   if (state.url) URL.revokeObjectURL(state.url);
   state.url = URL.createObjectURL(file);
   el.player.src = state.url;
-  el.player.hidden = false;
   if (session) fixPlayerLength();
   el.fileInfo.textContent = session
     ? `Recording made ${new Date(session.started).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} (${clock(session.duration)})`
     : `${file.name} (${(file.size / 1048576).toFixed(1)} MB)`;
-  el.start.disabled = false;
+  el.start.disabled = !!state.running;
   el.error.hidden = true;
+  updateDock();
 }
 
 // ---------- transcribing ----------
@@ -399,7 +410,7 @@ el.clear.addEventListener('click', async () => {
   refreshKept();
   el.player.removeAttribute('src');
   el.player.load();
-  el.player.hidden = true;
+  updateDock();
   el.file.value = '';
   el.fileInfo.textContent = '';
   transcript.reset({ names: peopleNames(), labelled: false });
@@ -668,7 +679,7 @@ el.recDelete.addEventListener('click', async () => {
   Object.assign(state, { file: null, url: null });
   el.player.removeAttribute('src');
   el.player.load();
-  el.player.hidden = true;
+  updateDock();
   el.fileInfo.textContent = 'Recording deleted.';
   el.recActions.hidden = true;
   el.start.disabled = true;
@@ -687,6 +698,125 @@ function fixPlayerLength() {
   };
   p.addEventListener('loadedmetadata', onMeta, { once: true });
 }
+
+// ---------- player bar ----------
+// One player for both pages, fixed at the bottom of the window. It can be hidden to a
+// small button; the ▶ buttons and times in the transcript keep working either way.
+
+const dock = {
+  bar: $('dock'), controls: $('dock-controls'), none: $('dock-none'), msg: $('dock-msg'),
+  play: $('dock-play'), back: $('dock-back'), fwd: $('dock-fwd'), time: $('dock-time'), seek: $('dock-seek'),
+  speed: $('dock-speed'), hide: $('dock-hide'), hide2: $('dock-hide2'), show: $('dock-show'), choose: $('dock-choose'),
+  seeking: false, lit: [],
+};
+const hasAudio = () => !!state.url;
+let dockHidden = stored('st-dock-hidden') === '1';
+
+function updateDock() {
+  const wanted = hasAudio() || !el.stepOut.hidden;
+  dock.controls.hidden = !hasAudio();
+  dock.none.hidden = hasAudio();
+  dock.bar.hidden = !wanted || dockHidden;
+  dock.show.hidden = !wanted || !dockHidden;
+  document.body.classList.toggle('has-dock', wanted && !dockHidden);
+  if (!hasAudio()) { dock.msg.textContent = ''; light(null); }
+  paintDock();
+}
+
+function paintDock() {
+  const p = el.player;
+  const len = Number.isFinite(p.duration) ? p.duration : (state.session?.duration || state.duration || 0);
+  dock.seek.max = String(len || 0);
+  if (!dock.seeking) dock.seek.value = String(p.currentTime || 0);
+  dock.time.textContent = `${clock(p.currentTime || 0)} / ${clock(len || 0)}`;
+  const playing = !p.paused && !p.ended;
+  dock.play.textContent = playing ? '❚❚ Pause' : '▶ Play';
+  dock.play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  dock.show.textContent = playing ? '❚❚ Playing · show player' : '▶ Show player';
+}
+
+function setDockHidden(hide) {
+  dockHidden = hide;
+  try { localStorage.setItem('st-dock-hidden', hide ? '1' : '0'); } catch (_) {}
+  updateDock();
+  (hide ? dock.show : (hasAudio() ? dock.play : dock.choose)).focus({ preventScroll: true });
+}
+
+// If the player has got into a bad state, start it afresh from the copy in memory.
+function reloadAudio() {
+  const p = el.player;
+  p.src = state.url;
+  p.load();
+}
+
+async function play(t) {
+  const p = el.player;
+  if (!hasAudio()) {
+    if (dockHidden) setDockHidden(false);
+    dock.none.querySelector('span').textContent = 'No recording loaded, so the ▶ buttons can’t play anything yet.';
+    dock.choose.focus({ preventScroll: true });
+    return;
+  }
+  dock.msg.textContent = '';
+  if (p.error) reloadAudio();
+  for (let tryNo = 0; tryNo < 2; tryNo++) {
+    try {
+      if (t !== undefined) p.currentTime = Math.max(0, t - 0.3);
+      await p.play();
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return; // another ▶ was pressed straight after
+      if (err?.name === 'NotAllowedError') { dock.msg.textContent = 'The browser blocked playback. Press ▶ Play in the player bar.'; return; }
+      if (tryNo === 0) { reloadAudio(); continue; }
+      dock.msg.textContent = `The recording could not be played (${err?.message || err}). Try choosing the file again.`;
+    }
+  }
+}
+
+dock.play.addEventListener('click', () => {
+  const p = el.player;
+  if (!p.paused && !p.ended) p.pause();
+  else play(p.ended ? 0 : undefined);
+});
+dock.back.addEventListener('click', () => { el.player.currentTime = Math.max(0, el.player.currentTime - 5); paintDock(); });
+dock.fwd.addEventListener('click', () => {
+  const p = el.player;
+  const len = Number.isFinite(p.duration) ? p.duration : Infinity;
+  p.currentTime = Math.min(len, p.currentTime + 5);
+  paintDock();
+});
+dock.seek.addEventListener('input', () => { dock.seeking = true; dock.time.textContent = `${clock(Number(dock.seek.value))} / ${clock(Number(dock.seek.max))}`; });
+dock.seek.addEventListener('change', () => { el.player.currentTime = Number(dock.seek.value); dock.seeking = false; paintDock(); });
+dock.speed.addEventListener('change', () => { el.player.playbackRate = Number(dock.speed.value); });
+dock.hide.addEventListener('click', () => setDockHidden(true));
+dock.hide2.addEventListener('click', () => setDockHidden(true));
+dock.show.addEventListener('click', () => setDockHidden(false));
+dock.choose.addEventListener('click', () => el.file.click());
+
+for (const ev of ['play', 'pause', 'ended', 'loadedmetadata', 'durationchange', 'seeked', 'emptied']) el.player.addEventListener(ev, paintDock);
+el.player.addEventListener('ratechange', () => { if (Number(dock.speed.value) !== el.player.playbackRate) el.player.playbackRate = Number(dock.speed.value); });
+el.player.addEventListener('loadedmetadata', () => { el.player.playbackRate = Number(dock.speed.value); });
+el.player.addEventListener('timeupdate', () => { paintDock(); light(el.player.currentTime); });
+el.player.addEventListener('error', () => {
+  if (!hasAudio()) return;
+  dock.msg.textContent = 'Playback stopped unexpectedly. Press ▶ again: the app will reload the recording from memory.';
+});
+
+// Highlight the line being played, in the transcript and in the form.
+function light(now) {
+  for (const n of dock.lit) n.classList.remove('playing-line');
+  dock.lit = [];
+  if (now === null || el.player.paused) return;
+  const turn = transcript.turns.find((x) => now >= x.t && now < x.end);
+  if (!turn) return;
+  if (turn.row) dock.lit.push(turn.row);
+  dock.lit.push(...el.formRows.querySelectorAll(`.fline[data-turn="${turn.id}"]`));
+  for (const n of dock.lit) n.classList.add('playing-line');
+}
+el.player.addEventListener('pause', () => light(null));
+// Show or hide the bar whenever the transcript section appears or goes.
+new MutationObserver(updateDock).observe(el.stepOut, { attributes: true, attributeFilter: ['hidden'] });
+updateDock();
 
 // ---------- updates ----------
 
@@ -1082,7 +1212,7 @@ async function openDraft(id) {
     Object.assign(state, { file: null, url: null, session: null });
     el.player.removeAttribute('src');
     el.player.load();
-    el.player.hidden = true;
+    updateDock();
     el.recActions.hidden = true;
     el.start.disabled = true;
     el.file.value = '';
