@@ -276,6 +276,8 @@ main:not(.on-form) #step-form { display: none; }
 .drafts li { border-top-color: #cfe0da; }
 .form-grid { max-width: 60rem; margin: 0.4rem 0 1rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.8rem 1.2rem; }
 .form-grid input { font: inherit; font-weight: 400; padding: 0.5rem 0.6rem; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+.date-note { display: block; font-weight: 400; font-size: 0.82rem; color: var(--bad); min-height: 0; }
+.date-note:empty { display: none; }
 .form-count { font-weight: 600; color: var(--teal); margin: 0.2rem 0 0.5rem; }
 .form-count:empty { display: none; }
 .form-rows { border: 1px solid #9fb3ad; border-radius: 6px; background: #fff; }
@@ -347,6 +349,7 @@ main:not(.on-form) #step-form { display: none; }
 
 /* ---------- player bar (fixed at the bottom, on both pages) ---------- */
 body.has-dock { padding-bottom: 5.5rem; }
+html:has(body.has-dock) { scroll-padding-bottom: 6rem; }
 .dock {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
   background: var(--card); border-top: 2px solid var(--sage);

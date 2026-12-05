@@ -290,7 +290,7 @@ export async function makeFormPdf(data) {
       let ty = H - F.top - titleSize;
       for (const t of titleLines) { page.drawText(t, { x: F.left, y: ty, size: titleSize, font: fBold, color: ink }); ty -= titleSize + 4; }
       ty += 4;
-      const meta = [['NAME OF CANDIDATE:', clean(data.candidate)], ['TUTOR:', clean(data.tutor)]];
+      const meta = [['NAME OF CANDIDATE:', clean(data.candidate)], ['TUTOR:', clean(data.tutor)], ['DATE:', clean(data.date || '')]];
       for (const [label, value] of meta) {
         ty -= 14;
         page.drawText(label, { x: F.left, y: ty, size: 10.5, font: fReg, color: ink });

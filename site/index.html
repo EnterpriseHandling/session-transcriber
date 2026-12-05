@@ -175,6 +175,10 @@
         <label class="field" for="f-tutor">Tutor
           <input id="f-tutor" type="text" maxlength="60" autocomplete="off" placeholder="Tutor's name">
         </label>
+        <label class="field" for="f-date">Date (DD.MM.YYYY)
+          <input id="f-date" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="05.12.2026" aria-describedby="f-date-note">
+          <small id="f-date-note" class="date-note" aria-live="polite"></small>
+        </label>
       </div>
       <p class="hint">A new row starts at each Helper reply, with what the Helpee said before it. Use “New row here” and “Join with row above” to change the rows. You can correct the transcript here too. Press ▶ to hear a line.</p>
       <p id="form-count" class="form-count" aria-live="polite"></p>
@@ -184,7 +188,7 @@
         <button id="form-docx" class="btn primary">Save as Word document</button>
         <button id="form-delete" class="btn danger">Delete this assessor feedback form</button>
       </div>
-      <p class="hint">Choose Word if your assessor wants to type their feedback into the Tutor feedback column.</p>
+      <p class="hint">Choose Word if your assessor wants to type their feedback into the Tutor feedback column. Files are named from the title and date above.</p>
       <p id="form-status" class="hint" role="status" aria-live="polite"></p>
     </div>
   </section>

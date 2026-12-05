@@ -101,7 +101,8 @@ export async function makeFormDocx(data) {
       children: [
         new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: title, bold: true, size: 40 })] }),
         new Paragraph({ children: [new TextRun(`NAME OF CANDIDATE:  ${clean(data.candidate)}`)] }),
-        new Paragraph({ spacing: { after: 240 }, children: [new TextRun(`TUTOR:  ${clean(data.tutor)}`)] }),
+        new Paragraph({ children: [new TextRun(`TUTOR:  ${clean(data.tutor)}`)] }),
+        new Paragraph({ spacing: { after: 240 }, children: [new TextRun(`DATE:  ${clean(data.date || '')}`)] }),
         table,
       ],
     }],

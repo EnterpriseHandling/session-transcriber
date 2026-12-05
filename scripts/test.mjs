@@ -64,6 +64,14 @@ page.on('console', (m) => logs.push(`[${m.type()}] ${m.text()}`));
 page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
 page.on('dialog', (d) => d.accept());
 
+// The player bar is fixed to the bottom of the window: scroll each button to the middle
+// first so a click never lands on the bar instead.
+const rawClick = page.click.bind(page);
+page.click = async (selector, options) => {
+  await page.$eval(selector, (e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })).catch(() => {});
+  return rawClick(selector, options);
+};
+const clickHandle = async (h) => { await h.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await h.click(); };
 const results = [];
 const check = (name, ok, detail = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`); };
 // Strip times and punctuation, join lines: models differ on small words ("ask"/"asked") and line breaks.
@@ -371,7 +379,7 @@ try {
     // Player bar on the form page: ▶ beside a line plays, the bar pauses, hides and shows.
     const shown = (id) => page.$eval(id, (e) => !e.hidden && getComputedStyle(e).display !== 'none');
     check('player bar shows on the assessor feedback form page', await shown('#dock') && await shown('#dock-controls'));
-    await (await page.$$('#form-rows .fline .ftime'))[1].click();
+    await clickHandle((await page.$$('#form-rows .fline .ftime'))[1]);
     await page.waitForFunction(() => { const p = document.getElementById('player'); return !p.paused && p.currentTime > 0.5; }, { timeout: 10000 }).catch(() => {});
     check('▶ beside a form line plays the recording', await page.$eval('#player', (p) => !p.paused && p.currentTime > 0.5), await page.$eval('#dock-time', (e) => e.textContent));
     check('the line being played is highlighted', (await page.$$('.playing-line')).length >= 1);
@@ -385,12 +393,27 @@ try {
     await page.click('#dock-show');
     check('player bar comes back', await shown('#dock') && !(await shown('#dock-show')));
     await page.click('#dock-play');
+    // Date box and file names taken from the title and date.
+    check('date box is filled in as DD.MM.YYYY', /^\d{2}\.\d{2}\.\d{4}$/.test(await page.$eval('#f-date', (e) => e.value)), await page.$eval('#f-date', (e) => e.value));
+    const setDate = async (v) => { await page.$eval('#f-date', (e) => { e.value = ''; }); await page.type('#f-date', v); await page.$eval('#f-date', (e) => e.dispatchEvent(new Event('change'))); };
+    await setDate('03/13/2026');
+    check('an impossible date is pointed out', (await page.$eval('#f-date-note', (e) => e.textContent)).length > 0);
+    await setDate('13/03/2026');
+    check('slashes become dots in the date', (await page.$eval('#f-date', (e) => e.value)) === '13.03.2026' && !(await page.$eval('#f-date-note', (e) => e.textContent)));
+    await page.$eval('#f-title', (e) => { e.value = 'Skills practice: week 3'; e.dispatchEvent(new Event('change')); });
+    await page.evaluate(() => {
+      window.__names = [];
+      const orig = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () { if (this.download) window.__names.push(this.download); return orig.call(this); };
+    });
     await page.click('#form-pdf');
     await page.waitForFunction(() => /PDF saved|could not/.test(document.getElementById('form-status').textContent), { timeout: 30000 });
     check('Save college form as PDF works', /PDF saved/.test(await page.$eval('#form-status', (e) => e.textContent)), await page.$eval('#form-status', (e) => e.textContent));
     await page.click('#form-docx');
     await page.waitForFunction(() => /Word document saved|could not/.test(document.getElementById('form-status').textContent), { timeout: 30000 });
     check('Save as Word document works (offline)', /Word document saved/.test(await page.$eval('#form-status', (e) => e.textContent)), await page.$eval('#form-status', (e) => e.textContent));
+    const saved = await page.evaluate(() => window.__names);
+    check('saved files are named from the title and date', saved[0] === 'Skills practice- week 3 13.03.2026.pdf' && saved[1] === 'Skills practice- week 3 13.03.2026.docx', saved.join(' | '));
     await new Promise((r) => setTimeout(r, 1200));
     await page.goto(url, { waitUntil: 'load' });
     await ready();
@@ -399,6 +422,7 @@ try {
     await page.waitForFunction(() => !document.getElementById('form-body').hidden);
     frows = await formRows();
     check('reopened college form has the commentary and rows', frows[0].comment.includes(NOTE) && (await page.$$eval('#turns .turn', (t) => t.length)) > 2);
+    check('reopened form keeps its title and date', (await page.$eval('#f-date', (e) => e.value)) === '13.03.2026' && (await page.$eval('#f-title', (e) => e.value)) === 'Skills practice: week 3');
     check('reopened form without its audio says so in the player bar', await shown('#dock-none'));
     await (await page.$('#file')).uploadFile(join(root, 'tests', 'dialogue.mp3'));
     await page.waitForFunction(() => !document.getElementById('dock-controls').hidden, { timeout: 10000 }).catch(() => {});

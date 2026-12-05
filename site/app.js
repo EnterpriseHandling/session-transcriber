@@ -29,7 +29,7 @@ const el = {
   drafts: $('drafts'), draftsList: $('drafts-list'),
   stepForm: $('step-form'), formStart: $('form-start'), formBegin: $('form-begin'), formBody: $('form-body'), formRows: $('form-rows'),
   formCount: $('form-count'), formPdf: $('form-pdf'), formDocx: $('form-docx'), formDelete: $('form-delete'), formStatus: $('form-status'),
-  fTitle: $('f-title'), fName: $('f-name'), fTutor: $('f-tutor'),
+  fTitle: $('f-title'), fName: $('f-name'), fTutor: $('f-tutor'), fDate: $('f-date'), fDateNote: $('f-date-note'),
 };
 const DEFAULT_TITLE = 'CSK – L2 Recorded Skills Transcript';
 
@@ -713,7 +713,8 @@ const hasAudio = () => !!state.url;
 let dockHidden = stored('st-dock-hidden') === '1';
 
 function updateDock() {
-  const wanted = hasAudio() || !el.stepOut.hidden;
+  // Only once there is a transcript to listen to, so it never hides the step 1-2 buttons.
+  const wanted = !el.stepOut.hidden;
   dock.controls.hidden = !hasAudio();
   dock.none.hidden = hasAudio();
   dock.bar.hidden = !wanted || dockHidden;
@@ -1103,6 +1104,8 @@ $('back-form').addEventListener('click', () => showPage(false));
 el.formBegin.addEventListener('click', async () => {
   if (!hasTranscript() || state.running) return;
   form.generate();
+  el.fDate.value = ddmmyyyy(new Date(state.session?.started || state.file?.lastModified || Date.now()));
+  el.fDateNote.textContent = '';
   // The label is shown in the list without unlocking anything, so it holds only a date.
   state.draft = { id: crypto.randomUUID(), created: Date.now(), label: `Started ${when(Date.now())}` };
   showForm();
@@ -1128,6 +1131,8 @@ function saveNow() {
     labelled: transcript.labelled,
     turns: transcript.snapshot(),
     form: form.data(),
+    title: el.fTitle.value.trim() || DEFAULT_TITLE,
+    date: el.fDate.value.trim(),
     recording: el.fileInfo.textContent,
     sessionId: state.session?.id || null,
   };
@@ -1196,6 +1201,9 @@ async function openDraft(id) {
   transcript.load({ names: c.names, labelled: c.labelled, turns: c.turns });
   transcript.showTimes(el.times.checked);
   form.load(c.form);
+  if (c.title) el.fTitle.value = c.title;
+  el.fDate.value = c.date || '';
+  el.fDateNote.textContent = '';
   state.draft = saved.meta;
   state.dirty = false;
   el.error.hidden = true;
@@ -1237,6 +1245,36 @@ el.fTitle.addEventListener('change', () => {
   remember('st-form-title', v && v !== DEFAULT_TITLE ? v : '');
 });
 el.fTutor.addEventListener('change', () => remember('st-tutor', el.fTutor.value.trim()));
+el.fTitle.addEventListener('input', queueSave);
+
+// Date of the session, always written DD.MM.YYYY (dots, so it can go in a file name).
+const pad2 = (n) => String(n).padStart(2, '0');
+function ddmmyyyy(d) { return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`; }
+// Accepts 5/12/2026, 05-12-26, 05.12.2026 and similar. Returns '' if it is not a real date.
+function tidyDate(text) {
+  const m = text.trim().match(/^(\d{1,2})\D+(\d{1,2})\D+(\d{2}|\d{4})$/) || text.trim().match(/^(\d{2})(\d{2})(\d{4})$/);
+  if (!m) return '';
+  const [d, mo] = [Number(m[1]), Number(m[2])];
+  const y = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+  const date = new Date(y, mo - 1, d);
+  return date.getDate() === d && date.getMonth() === mo - 1 ? ddmmyyyy(date) : '';
+}
+el.fDate.addEventListener('change', () => {
+  const raw = el.fDate.value.trim();
+  const tidy = raw ? tidyDate(raw) : '';
+  if (raw && !tidy) {
+    el.fDateNote.textContent = 'That is not a real date. Use day.month.year, for example 05.12.2026.';
+  } else {
+    el.fDate.value = tidy;
+    el.fDateNote.textContent = '';
+  }
+  queueSave();
+});
+
+// File names cannot contain / \ : * ? " < > |, so those become dashes.
+function safeName(text) {
+  return text.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').replace(/^[\s.]+|[\s.]+$/g, '').slice(0, 120) || 'Assessor feedback form';
+}
 
 // Logo pictures were tried and dropped (1 Dec): remove any left from testing.
 remember('st-logo', '');
@@ -1254,15 +1292,15 @@ async function saveForm(kind) {
       title: el.fTitle.value.trim() || DEFAULT_TITLE,
       candidate: el.fName.value.trim(),
       tutor: el.fTutor.value.trim(),
+      date: el.fDateNote.textContent ? '' : el.fDate.value.trim(),
       rows: form.exportRows(),
     };
     const blob = word
       ? await (await import('./docx-form.js')).makeFormDocx(data)
       : new Blob([await (await import('./pdf.js')).makeFormPdf(data)], { type: 'application/pdf' });
-    const stem = state.file ? state.file.name.replace(/\.[^.]+$/, '') : 'Session';
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${stem} assessor feedback form.${word ? 'docx' : 'pdf'}`;
+    a.download = `${safeName([data.title, data.date].filter(Boolean).join(' '))}.${word ? 'docx' : 'pdf'}`;
     document.body.append(a);
     a.click();
     a.remove();
