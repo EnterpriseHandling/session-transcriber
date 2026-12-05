@@ -382,6 +382,7 @@ try {
     await clickHandle((await page.$$('#form-rows .fline .ftime'))[1]);
     await page.waitForFunction(() => { const p = document.getElementById('player'); return !p.paused && p.currentTime > 0.5; }, { timeout: 10000 }).catch(() => {});
     check('▶ beside a form line plays the recording', await page.$eval('#player', (p) => !p.paused && p.currentTime > 0.5), await page.$eval('#dock-time', (e) => e.textContent));
+    await page.waitForSelector('.playing-line', { timeout: 5000 }).catch(() => {});
     check('the line being played is highlighted', (await page.$$('.playing-line')).length >= 1);
     await page.click('#dock-play');
     check('Pause in the player bar pauses', await page.$eval('#player', (p) => p.paused));

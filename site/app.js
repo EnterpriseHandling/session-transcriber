@@ -808,7 +808,9 @@ function light(now) {
   for (const n of dock.lit) n.classList.remove('playing-line');
   dock.lit = [];
   if (now === null || el.player.paused) return;
-  const turn = transcript.turns.find((x) => now >= x.t && now < x.end);
+  // The latest line that has started (▶ starts 0.3 s early), so gaps between lines stay lit.
+  let turn = null;
+  for (const x of transcript.turns) if (x.t <= now + 0.35 && (!turn || x.t >= turn.t)) turn = x;
   if (!turn) return;
   if (turn.row) dock.lit.push(turn.row);
   dock.lit.push(...el.formRows.querySelectorAll(`.fline[data-turn="${turn.id}"]`));
